@@ -1,8 +1,9 @@
 {
-  "name": "airstring · NetHack 3.6.7",
-  "short_name": "airstring",
-  "description": "带种子记录、可逐回合验真的纯字符 NetHack 3.6.7 终端",
-  "start_url": "/",
+  "name": "NetHack 3.6.7 · 纯离线单机版",
+  "short_name": "NetHack",
+  "description": "纯字符 WebAssembly 版 NetHack 3.6.7，零后端全离线运行、支持种子对局、本地自动保存、录像回放与任意回合分叉",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#000000",

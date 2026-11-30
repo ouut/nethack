@@ -18,15 +18,11 @@
  * promise is never used as a completion signal.
  */
 import { COMMANDS, DIRS, dirByte } from './commands.js';
+import localStore from './local-store.js?v=offline1';
 
-/* S6 cloud transport (web/firebase.js): when a real Firebase
- * config is present AND a user is signed in, recording chunks go
- * to Cloud Storage and the finished game is indexed in Firestore.
- * In every other case `cloud` is null (or reports no user) and the
- * upload path below is the S5 local-stub behaviour, unchanged. */
-let cloud = null;
-try { cloud = (await import('./firebase.js?v=p2fix10')).default; }
-catch (e) { cloud = null; }
+/* Pure offline local storage backend (web/local-store.js):
+ * zero network requests, zero Firebase, zero login required. */
+const cloud = localStore;
 function cloudActive() { return !!(cloud && cloud.currentUser()); }
 
 const FIXED_DATE = 1700000000; /* spec SS2.2: pinned, passport value */
@@ -192,7 +188,7 @@ function fillSetupForm() {
   sync();
 }
 
-/* ---------------- setup lobby: YouTube-style verified replay gallery ---------------- */
+/* ---------------- offline local replay gallery & .jsonl export helpers ---------------- */
 function parseOptionMap(optStr) {
   const out = {};
   for (const part of String(optStr || '').split(',')) {
@@ -201,17 +197,42 @@ function parseOptionMap(optStr) {
   }
   return out;
 }
-function fsVal(f) {
-  if (!f) return null;
-  if ('stringValue' in f) return f.stringValue;
-  if ('integerValue' in f) return Number(f.integerValue);
-  if ('doubleValue' in f) return Number(f.doubleValue);
-  if ('timestampValue' in f) return f.timestampValue;
-  if ('booleanValue' in f) return f.booleanValue;
-  if ('arrayValue' in f) {
-    return ((f.arrayValue && f.arrayValue.values) || []).map(fsVal);
+
+function downloadJsonlFile(gameId, text) {
+  const safeId = String(gameId || 'nethack-game').replace(/[^A-Za-z0-9._-]/g, '_');
+  const blob = new Blob([String(text || '')], { type: 'application/x-ndjson;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${safeId}.jsonl`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function buildRecordingTextFromSnapshot(snap) {
+  if (!snap || !Array.isArray(snap.records)) return '';
+  const recs = snap.records.slice();
+  if (Array.isArray(snap.pendingKeys) && snap.pendingKeys.length) {
+    recs.push({ k: 'tail', keys: bytesToB64(snap.pendingKeys) });
   }
-  return null;
+  return recs.map((r) => JSON.stringify(r)).join('\n') + '\n';
+}
+
+function inferOutcomeFromMessages(messages, status) {
+  const recent = (messages || []).slice(-18).map((m) => String(m || '').trim()).filter(Boolean);
+  const joined = recent.join(' | ');
+  if (/you ascend|ascended to demigod|ascended in/i.test(joined)) {
+    return { outcome: 'ascended', deathReason: '成功飞升（Ascended）' };
+  }
+  if (/do you really want to quit|really quit|you quit/i.test(joined)) {
+    return { outcome: 'quit', deathReason: '主动放弃 (#quit)' };
+  }
+  const killLine = [...recent].reverse().find((m) =>
+    /killed by|you die|petrified|turned to stone|starved|drowned|choked|fell into|slain|crushed|poisoned|disintegrated|burned/i.test(m));
+  if (killLine) {
+    return { outcome: 'died', deathReason: killLine.slice(0, 120) };
+  }
+  return { outcome: status === 0 ? 'died' : 'ended', deathReason: recent[recent.length - 1] ? recent[recent.length - 1].slice(0, 120) : '对局结束' };
 }
 
 function formatRelativeTime(iso) {
@@ -256,59 +277,17 @@ function buildClientAsciiThumb(mapRows, mapColors) {
   return json.length <= 2048 ? json : null;
 }
 
-function parseGameDoc(doc) {
-  const f = (doc && doc.fields) || {};
-  const gameId = fsVal(f.gameId) || (doc.name ? doc.name.split('/').pop() : '');
-  const options = fsVal(f.options) || '';
-  const opts = parseOptionMap(options);
-  return {
-    gameId,
-    uid: fsVal(f.uid) || null,
-    displayName: fsVal(f.displayName) || null,
-    source: fsVal(f.source) || null,
-    batch: fsVal(f.batch) || null,
-    lineageId: fsVal(f.lineageId) || null,
-    provenance: fsVal(f.provenance) || null,
-    status: fsVal(f.status) || 'verified',
-    visible: fsVal(f.visible) !== false,
-    hiddenByOwner: !!fsVal(f.hiddenByOwner),
-    seed: String(fsVal(f.seed) ?? '?'),
-    seedSource: fsVal(f.seedSource) || 'given',
-    options,
-    name: opts.name || 'fleck',
-    roleKey: opts.role || 'valkyrie',
-    turns: fsVal(f.turns) ?? 0,
-    frames: fsVal(f.framesMatched) ?? fsVal(f.frames) ?? 0,
-    framesCompared: fsVal(f.framesCompared) ?? fsVal(f.frames) ?? 0,
-    framesMatched: fsVal(f.framesMatched) ?? fsVal(f.frames) ?? 0,
-    createdAt: fsVal(f.createdAt) || '',
-    verifiedAt: fsVal(f.verifiedAt) || '',
-    recordingSha256: fsVal(f.recordingSha256) || '',
-    publicRecordingPath: fsVal(f.publicRecordingPath) || null,
-    thumb: fsVal(f.thumb) || null,
-    maxDlvl: fsVal(f.maxDlvl) ?? null,
-    outcome: fsVal(f.outcome) || null,
-    deathReason: fsVal(f.deathReason) || null,
-    tags: Array.isArray(fsVal(f.tags)) ? fsVal(f.tags) : [],
-    parentGameId: fsVal(f.parentGameId) || null,
-    forkTurn: fsVal(f.forkTurn),
-  };
-}
-
 function normalizePlainGame(d) {
   const options = d.options || '';
   const opts = parseOptionMap(options);
   return {
     gameId: d.gameId || d.id || '',
-    uid: d.uid || null,
+    uid: d.uid || 'local',
     displayName: d.displayName || null,
-    source: d.source || null,
-    batch: d.batch || null,
-    lineageId: d.lineageId || null,
-    provenance: d.provenance || null,
-    status: d.status || 'pending',
+    status: d.status || 'verified',
     visible: d.visible !== false,
     hiddenByOwner: !!d.hiddenByOwner,
+    imported: !!d.imported,
     seed: String(d.seed ?? '?'),
     seedSource: d.seedSource || 'given',
     options,
@@ -321,12 +300,10 @@ function normalizePlainGame(d) {
     createdAt: d.createdAt || '',
     verifiedAt: d.verifiedAt || '',
     recordingSha256: d.recordingSha256 || '',
-    publicRecordingPath: d.publicRecordingPath || null,
     thumb: d.thumb || null,
-    maxDlvl: d.maxDlvl ?? null,
+    maxDlvl: d.maxDlvl ?? 1,
     outcome: d.outcome || null,
     deathReason: d.deathReason || null,
-    tags: Array.isArray(d.tags) ? d.tags : [],
     parentGameId: d.parentGameId || null,
     forkTurn: d.forkTurn != null ? d.forkTurn : null,
   };
@@ -378,23 +355,17 @@ function renderAsciiThumb(thumbJson) {
 }
 
 function canWatchGame(g) {
-  if (!g) return false;
-  if (g.publicRecordingPath) return true;
-  const u = cloud && cloud.currentUser();
-  return !!(u && g.uid && g.uid === u.uid);
+  return !!g;
 }
 
-function buildGalleryCard(g, fromPage) {
+function buildGalleryCard(g, fromPage = 'mygames') {
   const roleZh = (ROLES[g.roleKey] && ROLES[g.roleKey].zh) || g.roleKey;
   const when = formatRelativeTime(g.createdAt);
-  const watchable = canWatchGame(g);
 
   const card = document.createElement('article');
-  card.className = 'vgame-card' + (watchable ? ' clickable' : '');
-  if (watchable) {
-    card.title = '点击观看录像并可从任意回合分叉';
-    card.addEventListener('click', () => openReplay(g, { fromPage }));
-  }
+  card.className = 'vgame-card clickable';
+  card.title = '点击观看本地录像，可透视角色或从任意回合分叉';
+  card.addEventListener('click', () => openReplay(g, { fromPage }));
 
   const thumbWrap = document.createElement('div');
   thumbWrap.className = 'vgame-thumb-wrap';
@@ -411,16 +382,15 @@ function buildGalleryCard(g, fromPage) {
   const outPill = document.createElement('span');
   outPill.className = 'thumb-pill-tl' +
     (g.outcome === 'ascended' ? ' ascended' : g.outcome === 'died' ? ' died' : '');
-  outPill.textContent = g.status === 'pending' ? '⏳ 验真中'
-    : g.status === 'rejected' ? '✗ 未通过'
-    : g.outcome === 'ascended' ? '🏆 飞升'
+  outPill.textContent = g.outcome === 'ascended' ? '🏆 飞升'
     : g.outcome === 'died' ? '💀 阵亡'
-    : g.parentGameId ? '⚡ 分叉' : '✓ 已验真';
+    : g.imported ? '📥 导入'
+    : g.parentGameId ? '⚡ 分叉' : '本地录像';
   thumbWrap.appendChild(outPill);
 
   const framePill = document.createElement('span');
   framePill.className = 'thumb-pill-tr';
-  framePill.textContent = g.status === 'verified' ? `✓ ${g.framesMatched} 帧` : `${g.frames} 帧`;
+  framePill.textContent = `${g.frames} 帧`;
   thumbWrap.appendChild(framePill);
 
   const statPill = document.createElement('span');
@@ -434,7 +404,7 @@ function buildGalleryCard(g, fromPage) {
   const top = document.createElement('div');
   top.className = 'vgame-top';
   const title = document.createElement('span');
-  const who = g.displayName || g.name;
+  const who = g.name || g.displayName || 'fleck';
   title.textContent = `${roleZh} · ${who}`;
   top.appendChild(title);
   if (g.parentGameId) {
@@ -452,7 +422,7 @@ function buildGalleryCard(g, fromPage) {
   subRow.className = 'vgame-subrow';
   const rs = document.createElement('span');
   rs.className = 'vgame-reason';
-  rs.textContent = g.deathReason || (g.status === 'pending' ? '后台自动验真中…' : g.gameId);
+  rs.textContent = g.deathReason || g.gameId;
   rs.title = rs.textContent;
   const wh = document.createElement('span');
   wh.className = 'vgame-when';
@@ -461,41 +431,46 @@ function buildGalleryCard(g, fromPage) {
 
   body.append(top, subRow);
 
-  /* Only in "对局" (My Games) show subtle soft-delete link */
-  if (fromPage === 'mygames') {
-    const acts = document.createElement('div');
-    acts.className = 'card-corner-actions';
-    const bDel = document.createElement('button');
-    bDel.type = 'button';
-    bDel.className = 'card-link-act danger';
-    bDel.textContent = '删除';
-    bDel.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      if (!confirm(`确定删除（隐藏）「${roleZh} · ${who}（T${g.turns}）」？隐藏后将不再在大厅和对局列表显示。`)) return;
-      try {
-        await cloud.softDeleteGame(g.gameId);
-        verifiedGamesCache = verifiedGamesCache.filter((x) => x.gameId !== g.gameId);
-        renderVerifiedGallery();
-        card.remove();
-        refreshMyGamesPage(true);
-      } catch (err) {
-        alert('删除失败（若规则刚提交审核请稍后再试）：' + (err && err.message ? err.message : err));
-      }
-    });
-    acts.appendChild(bDel);
-    body.appendChild(acts);
-  }
+  const acts = document.createElement('div');
+  acts.className = 'card-corner-actions';
+
+  const bExp = document.createElement('button');
+  bExp.type = 'button';
+  bExp.className = 'card-link-act';
+  bExp.textContent = '⬇ .jsonl';
+  bExp.title = '导出该对局的 .jsonl 录像文件';
+  bExp.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const recText = await cloud.loadOwnRecording(g.gameId);
+    if (!recText) { alert('未找到该录像的原始记录。'); return; }
+    downloadJsonlFile(g.gameId, recText);
+  });
+
+  const bDel = document.createElement('button');
+  bDel.type = 'button';
+  bDel.className = 'card-link-act danger';
+  bDel.textContent = '删除';
+  bDel.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (!confirm(`确定从本机删除录像「${roleZh} · ${who}（T${g.turns}）」？删除前可先点「⬇ .jsonl」备份。`)) return;
+    await cloud.softDeleteGame(g.gameId);
+    verifiedGamesCache = verifiedGamesCache.filter((x) => x.gameId !== g.gameId);
+    renderVerifiedGallery();
+    if ($('my-finished-count')) $('my-finished-count').textContent = `共 ${verifiedGamesCache.length} 局`;
+  });
+
+  acts.append(bExp, bDel);
+  body.appendChild(acts);
 
   card.append(thumbWrap, body);
   return card;
 }
 
 let verifiedGamesCache = [];
-let lastLobbyFetchAt = 0;
 let lobbyFilter = 'all';
 
 function renderVerifiedGallery() {
-  const box = $('verified-list');
+  const box = $('my-finished-list');
   if (!box) return;
   const q = (($('lobby-search') && $('lobby-search').value) || '').trim().toLowerCase();
   const roleF = ($('lobby-role-filter') && $('lobby-role-filter').value) || 'all';
@@ -506,11 +481,11 @@ function renderVerifiedGallery() {
     if (lobbyFilter === 'ascended' && g.outcome !== 'ascended') return false;
     if (lobbyFilter === 'died' && g.outcome !== 'died') return false;
     if (lobbyFilter === 'fork' && !g.parentGameId) return false;
-    if (lobbyFilter === 'deep' && (g.maxDlvl || 1) < 10) return false;
+    if (lobbyFilter === 'imported' && !g.imported) return false;
     if (roleF !== 'all' && g.roleKey !== roleF) return false;
     if (q) {
       const roleZh = (ROLES[g.roleKey] && ROLES[g.roleKey].zh) || '';
-      const hay = `${g.displayName || ''} ${g.name} ${g.roleKey} ${roleZh} ${g.seed} ${g.gameId} ${g.deathReason || ''} ${g.batch || ''} ${g.lineageId || ''}`.toLowerCase();
+      const hay = `${g.displayName || ''} ${g.name} ${g.roleKey} ${roleZh} ${g.seed} ${g.gameId} ${g.deathReason || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -524,85 +499,25 @@ function renderVerifiedGallery() {
     list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   }
 
+  if (!verifiedGamesCache.length) {
+    box.innerHTML = '<div class="hint">暂无本地录像。完成一局（飞升/阵亡/#quit）会自动保存在这里，也可点右上角「📥 导入 .jsonl 录像」或直接拖拽文件到本页。</div>';
+    return;
+  }
   if (!list.length) {
-    box.innerHTML = '<div class="hint">没有匹配筛选条件的公开已验真对局。</div>';
+    box.innerHTML = '<div class="hint">没有匹配当前筛选条件的本地录像。</div>';
     return;
   }
 
   box.innerHTML = '';
   for (const g of list) {
-    box.appendChild(buildGalleryCard(g, 'setup'));
-  }
-}
-
-async function loadVerifiedLobby(force = false) {
-  const box = $('verified-list');
-  if (!box) return;
-  const cfg = globalThis.AIRSTRING_FIREBASE_CONFIG;
-  const project = cfg && cfg.projectId;
-  if (!project || project.startsWith('REPLACE_')) {
-    box.innerHTML = '<div class="hint">本地桩模式：未连接云端录像大厅。</div>';
-    return;
-  }
-  /* 30-second cache throttle to protect Firestore read quota */
-  if (!force && verifiedGamesCache.length && (Date.now() - lastLobbyFetchAt < 30000)) {
-    renderVerifiedGallery();
-    return;
-  }
-  if (!verifiedGamesCache.length) {
-    box.innerHTML = '<div class="hint">加载公开已验真录像…</div>';
-  }
-  try {
-    const url = 'https://firestore.googleapis.com/v1/projects/' +
-      encodeURIComponent(project) + '/databases/(default)/documents:runQuery';
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        structuredQuery: {
-          from: [{ collectionId: 'games' }],
-          where: {
-            fieldFilter: {
-              field: { fieldPath: 'status' },
-              op: 'EQUAL',
-              value: { stringValue: 'verified' },
-            },
-          },
-          orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }],
-          limit: 100,
-        },
-      }),
-    });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const rows = await r.json();
-    lastLobbyFetchAt = Date.now();
-    verifiedGamesCache = rows
-      .filter((x) => x.document && x.document.fields)
-      .map((x) => parseGameDoc(x.document))
-      .filter((g) => !g.hiddenByOwner && g.visible !== false);
-    if (!verifiedGamesCache.length) {
-      box.innerHTML = '<div class="hint">暂无公开已验真对局，往下滚动开一局成为第一人！</div>';
-      return;
-    }
-    renderVerifiedGallery();
-  } catch (e) {
-    if (!verifiedGamesCache.length) {
-      box.innerHTML = '<div class="hint">暂时无法拉取已验真列表（不影响离线或正常游玩）。</div>';
-    }
+    box.appendChild(buildGalleryCard(g, 'mygames'));
   }
 }
 
 async function fetchGameDocById(gameId) {
-  const cfg = globalThis.AIRSTRING_FIREBASE_CONFIG;
-  const project = cfg && cfg.projectId;
-  if (!project || project.startsWith('REPLACE_')) return null;
-  const url = 'https://firestore.googleapis.com/v1/projects/' +
-    encodeURIComponent(project) + '/databases/(default)/documents/games/' +
-    encodeURIComponent(gameId);
-  const r = await fetch(url);
-  if (!r.ok) return null;
-  const doc = await r.json();
-  return doc && doc.fields ? parseGameDoc(doc) : null;
+  if (!gameId) return null;
+  const doc = await cloud.getFinishedGame(gameId);
+  return doc ? normalizePlainGame(doc) : null;
 }
 
 /* ---------------- IndexedDB local persistence (signed-in uid only) ---------------- */
@@ -779,7 +694,7 @@ function newSession(cfg) {
     expectingDir: null,  /* command char waiting for a direction */
     dirAfterLine: false, /* #chat-style: direction follows line prompt */
     mapRows: null, mapColors: null, heroPos: null, underHero: '.',
-    lastFrame: null, statusLines: null,
+    lastFrame: null, maxDlvl: 1, statusLines: null,
     messages: [],
     counters: { more: 0, menu: 0, yn: 0, line: 0, dir: 0, text: 0, keys: 0 },
     /* recorder & sync */
@@ -2276,6 +2191,9 @@ function handleFrame(text) {
   if (!S) return;
   const f = parseFrame(text);
   S.lastFrame = f;
+  if (f.dlevel != null) {
+    S.maxDlvl = Math.max(S.maxDlvl || 1, f.dlevel);
+  }
   if (S.cursorPos) S.cursorPos = null;
   S.records.push({
     k: 'turn', turn: f.turn, frame: f.frame, hash: f.hash,
@@ -2301,7 +2219,7 @@ function handleFrame(text) {
     saveLocalSnapshot();
     S.dirtyCloud = true;
     const curTurns = f.turn || 0;
-    if (curTurns - (S.lastCloudTurns || 0) >= 50) {
+    if (curTurns - (S.lastCloudTurns || 0) >= 10) {
       syncActiveToCloud(false);
     }
   }
@@ -2312,7 +2230,7 @@ function bytesToB64(bytes) {
   return btoa(s);
 }
 
-/* ---------------- active persistence: IndexedDB (every turn) + Cloud single-file ---------------- */
+/* ---------------- active persistence: pure local IndexedDB (every turn) ---------------- */
 function hasMeaningfulProgress(sess) {
   if (!sess) return false;
   return sess.keysTotal >= 1 || (sess.lastFrame && sess.lastFrame.turn >= 2);
@@ -2336,6 +2254,7 @@ function buildActiveSnapshot(sess) {
     forkTurn: sess.forkTurn != null ? sess.forkTurn : null,
     turns: lf.turn || 0,
     dlvl: lf.dlevel || 1,
+    maxDlvl: sess.maxDlvl || lf.dlevel || 1,
     hp: lf.hp != null ? lf.hp : null,
     hpmax: lf.hpmax != null ? lf.hpmax : null,
     thumb: buildClientAsciiThumb(sess.mapRows, sess.mapColors),
@@ -2362,23 +2281,6 @@ function saveLocalSnapshot() {
   try { sessionStorage.setItem('airstring_last_active_game', S.id); } catch (e) { }
 }
 
-function findCommonPrefixTurns(recordsA, recordsB) {
-  const turnsA = (recordsA || []).filter((r) => r && r.k === 'turn');
-  const turnsB = (recordsB || []).filter((r) => r && r.k === 'turn');
-  const n = Math.min(turnsA.length, turnsB.length);
-  let commonCount = 0;
-  let commonTurn = 0;
-  for (let i = 0; i < n; i++) {
-    if (turnsA[i].hash === turnsB[i].hash && turnsA[i].keys === turnsB[i].keys) {
-      commonCount = i + 1;
-      commonTurn = turnsA[i].turn || (i + 1);
-    } else {
-      break;
-    }
-  }
-  return { commonCount, commonTurn, lenA: turnsA.length, lenB: turnsB.length };
-}
-
 function updateSeedBanner() {
   if (!S) return;
   const forkNote = S.parentGameId
@@ -2395,34 +2297,14 @@ function updateDrawerSyncBanner() {
   const btnLeave = $('btn-newgame');
   if (!box) return;
   box.innerHTML = '';
-  const user = cloud && cloud.currentUser();
-  if (!user) {
-    box.className = 'drawer-sync-box is-guest';
-    const msg = document.createElement('div');
-    msg.textContent = '游客试玩中：刷新页面不会保存本局进度。现在登录 Google 即可自动认领并保存本局。';
-    box.appendChild(msg);
-    if (cloud && cloud.signIn) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = '登录 Google 并认领本局';
-      b.addEventListener('click', () => {
-        cloud.signIn().catch((e) => {
-          showToast('登录未完成：' + (e && e.message ? e.message : '请检查弹窗设置'));
-        });
-      });
-      box.appendChild(b);
-    }
-    if (btnLeave) btnLeave.textContent = '返回开局页（游客局不保存）';
-  } else {
-    box.className = 'drawer-sync-box';
-    const statusText = S && S.cloudSyncStatus
-      ? S.cloudSyncStatus
-      : '已登录：每回合本地即时落盘，自动云端同步。';
-    const msg = document.createElement('div');
-    msg.textContent = statusText;
-    box.appendChild(msg);
-    if (btnLeave) btnLeave.textContent = '保存并返回开局页';
-  }
+  box.className = 'drawer-sync-box';
+  const statusText = S && S.cloudSyncStatus
+    ? S.cloudSyncStatus
+    : '纯离线模式：每回合自动保存在当前浏览器 IndexedDB，断网也可随时续打。';
+  const msg = document.createElement('div');
+  msg.textContent = statusText;
+  box.appendChild(msg);
+  if (btnLeave) btnLeave.textContent = '保存并返回我的对局';
   if (btnFork) {
     const turns = S && S.lastFrame ? S.lastFrame.turn : 0;
     btnFork.disabled = !S || S.over || S.buffering || turns < 1;
@@ -2439,66 +2321,24 @@ function syncActiveToCloud(force) {
   if (!force && !S.dirtyCloud) return Promise.resolve();
 
   const sess = S;
-  const uid = user.uid;
   sess.dirtyCloud = false;
 
   sess.syncChain = sess.syncChain.then(async () => {
-    if (!cloudActive() || cloud.currentUser().uid !== uid) return;
     if (sess.over || sess.tabLocked) return;
-    let snap = buildActiveSnapshot(sess);
+    const snap = buildActiveSnapshot(sess);
     try {
-      /* Cross-device conflict check -> automatic in-place fork ONLY on genuine divergence */
-      const remote = await cloud.loadActiveGame(sess.id);
-      if (remote && !remote.deleted && remote.sessionId && remote.sessionId !== sess.sessionId) {
-        const cmp = findCommonPrefixTurns(remote.records, snap.records);
-        const remoteBehindOrSame = cmp.lenA <= cmp.lenB && cmp.commonCount === cmp.lenA;
-        const localStrictlyBehind = cmp.lenB < cmp.lenA && cmp.commonCount === cmp.lenB;
-        if (localStrictlyBehind) {
-          /* Remote is strictly ahead with no local divergence; keep remote intact without spawning a duplicate fork */
-          sess.cloudSyncStatus = `云端已有更新进度（第 ${remote.turns || cmp.lenA} 回合），已跳过旧进度覆盖`;
-          if ($('game-drawer') && !$('game-drawer').hidden) updateDrawerSyncBanner();
-          return;
-        }
-        if (!remoteBehindOrSame) {
-          const oldGameId = sess.id;
-          const newGameId = makeGameId(sess.seed);
-          const commonTurn = Math.max(0, cmp.commonTurn);
-          /* Keep remote copy locally under oldGameId so both timelines exist */
-          await idbPutGame(uid, remote);
-          /* Mutate current live session into forked timeline */
-          sess.id = newGameId;
-          sess.seedSource = 'fork';
-          sess.parentGameId = oldGameId;
-          sess.forkTurn = commonTurn;
-          if (sess.records[0] && sess.records[0].k === 'header') {
-            sess.records[0] = {
-              ...sess.records[0],
-              gameId: newGameId,
-              seedSource: 'fork',
-              parentGameId: oldGameId,
-              forkTurn: commonTurn,
-            };
-          }
-          snap = buildActiveSnapshot(sess);
-          await idbPutGame(uid, snap);
-          try { sessionStorage.setItem('airstring_last_active_game', newGameId); } catch (e) { }
-          broadcastTabClaim(newGameId);
-          updateSeedBanner();
-          showToast('检测到本局在另一设备推进并产生分歧，已自动将当前路线分叉保存为新局，两边进度均已保留！', 6000);
-        }
-      }
       await cloud.saveActiveGame(snap);
       sess.lastCloudTurns = snap.turns;
       sess.lastCloudSyncAt = Date.now();
       sess.uploadOk = (sess.uploadOk || 0) + 1;
       sess.uploadFailed = false;
       const tStr = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      sess.cloudSyncStatus = `已云端同步（第 ${snap.turns} 回合 · ${tStr}）`;
+      sess.cloudSyncStatus = `已自动保存至本机浏览器（第 ${snap.turns} 回合 · ${tStr}）`;
       if ($('game-drawer') && !$('game-drawer').hidden) updateDrawerSyncBanner();
     } catch (e) {
       sess.uploadFailed = true;
       sess.dirtyCloud = true;
-      sess.cloudSyncStatus = '离线/云端暂不可达（本地已即时保存，联网后自动补同步）';
+      sess.cloudSyncStatus = '本机存储写入受限（请检查浏览器隐私模式或存储配额）';
       if ($('game-drawer') && !$('game-drawer').hidden) updateDrawerSyncBanner();
     }
   });
@@ -2509,25 +2349,19 @@ setInterval(() => {
   if (S && !S.over && !S.buffering && !S.tabLocked && S.dirtyCloud) {
     syncActiveToCloud(false);
   }
-}, 30000);
+}, 15000);
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && S && !S.over && !S.buffering && !S.tabLocked) {
     saveLocalSnapshot();
     syncActiveToCloud(true);
   } else if (document.visibilityState === 'visible' && !S) {
-    if ($('setup') && !$('setup').hidden) loadVerifiedLobby(false);
-    else if ($('mygames') && !$('mygames').hidden) refreshMyGamesPage(false);
+    if ($('mygames') && !$('mygames').hidden) refreshMyGamesPage(false);
   }
 });
 window.addEventListener('pagehide', () => {
   if (S && !S.over && !S.buffering && !S.tabLocked) {
     saveLocalSnapshot();
-    syncActiveToCloud(true);
-  }
-});
-window.addEventListener('online', () => {
-  if (S && !S.over && !S.buffering && !S.tabLocked && cloudActive()) {
     syncActiveToCloud(true);
   }
 });
@@ -2656,10 +2490,10 @@ function finishBuffering(sid) {
   }
 }
 
-/* ---------------- setup active games list, My Games page & auth sync ---------------- */
+/* ---------------- My Games page (default offline home) ---------------- */
 function setTopNavActive(which) {
-  if ($('nav-lobby')) $('nav-lobby').classList.toggle('active', which === 'setup');
   if ($('nav-mygames')) $('nav-mygames').classList.toggle('active', which === 'mygames');
+  if ($('nav-newgame')) $('nav-newgame').classList.toggle('active', which === 'newgame');
 }
 
 function updateMyCountBadge(count) {
@@ -2753,6 +2587,19 @@ function renderActiveGameCard(item, uid, fromPage = 'mygames') {
     watchActiveGameById(uid, item.gameId, fromPage);
   });
 
+  const bExp = document.createElement('button');
+  bExp.type = 'button';
+  bExp.className = 'card-link-act';
+  bExp.textContent = '⬇ .jsonl';
+  bExp.title = '导出进行中录像 .jsonl 文件';
+  bExp.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const snap = await loadBestSnapshot(uid, item.gameId);
+    const txt = buildRecordingTextFromSnapshot(snap);
+    if (!txt) { alert('未能读取到该对局的按键流。'); return; }
+    downloadJsonlFile(item.gameId, txt);
+  });
+
   const bDel = document.createElement('button');
   bDel.type = 'button';
   bDel.className = 'card-link-act danger';
@@ -2766,40 +2613,13 @@ function renderActiveGameCard(item, uid, fromPage = 'mygames') {
     if ($('mygames') && !$('mygames').hidden) refreshMyGamesPage(true);
   });
 
-  acts.append(bWatch, bDel);
+  acts.append(bWatch, bExp, bDel);
   body.append(top, subRow, acts);
   card.append(thumbWrap, body);
   return card;
 }
 
 let cachedActiveAll = [];
-let lastMyGamesFetchAt = 0;
-let pendingPollTimers = [];
-
-function clearPendingPolls() {
-  for (const t of pendingPollTimers) clearTimeout(t);
-  pendingPollTimers = [];
-}
-
-function schedulePendingPoll(games) {
-  clearPendingPolls();
-  const now = Date.now();
-  const hasFreshPending = (games || []).some((g) => {
-    if (g.status !== 'pending' || g.hiddenByOwner) return false;
-    const ts = g.createdAt ? Date.parse(g.createdAt) : 0;
-    return ts > 0 && (now - ts) < 90000;
-  });
-  if (!hasFreshPending) return;
-  for (const delayMs of [3000, 8000, 18000]) {
-    pendingPollTimers.push(setTimeout(() => {
-      if ($('mygames') && !$('mygames').hidden) {
-        refreshMyGamesPage(true);
-      } else if ($('setup') && !$('setup').hidden) {
-        loadVerifiedLobby(true);
-      }
-    }, delayMs));
-  }
-}
 
 async function fetchMergedActiveGames(uid, forceCloud) {
   const merged = new Map();
@@ -2807,7 +2627,6 @@ async function fetchMergedActiveGames(uid, forceCloud) {
   for (const g of localList) {
     if (g && g.gameId) merged.set(g.gameId, { ...g, _source: 'local' });
   }
-  let cloudErr = false;
   try {
     const idx = await cloud.loadActiveIndex(forceCloud);
     for (const [gid, meta] of Object.entries((idx && idx.games) || {})) {
@@ -2815,26 +2634,16 @@ async function fetchMergedActiveGames(uid, forceCloud) {
       const cur = merged.get(gid);
       if (!cur || (meta.turns || 0) > (cur.turns || 0) ||
           ((meta.turns || 0) === (cur.turns || 0) && String(meta.updatedAt || '') > String(cur.updatedAt || ''))) {
-        merged.set(gid, { ...meta, _source: 'cloud' });
+        merged.set(gid, { ...meta, _source: 'localStore' });
       } else if (cur && !cur.thumb && meta.thumb) {
         cur.thumb = meta.thumb;
       }
     }
-    const deletedMap = (idx && idx.deleted) || {};
-    for (const [gid, delAt] of Object.entries(deletedMap)) {
-      const cur = merged.get(gid);
-      if (cur && cur._source === 'local' && (!cur.updatedAt || String(cur.updatedAt) <= String(delAt))) {
-        merged.delete(gid);
-        idbDeleteGame(uid, gid).catch(() => { });
-      }
-    }
-  } catch (e) {
-    cloudErr = true;
-  }
+  } catch (e) { }
   const all = Array.from(merged.values()).sort((a, b) =>
     String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   cachedActiveAll = all;
-  return { all, cloudErr };
+  return { all, cloudErr: false };
 }
 
 function renderActiveListInto(all, uid, listEl, shelvedWrap, shelvedList, shelvedSum, fromPage) {
@@ -2851,7 +2660,7 @@ function renderActiveListInto(all, uid, listEl, shelvedWrap, shelvedList, shelve
   }
   if (!recent.length) {
     listEl.innerHTML = '<div class="hint">' +
-      (shelved.length ? '近期无进行中对局，下方可展开 30 天前已搁置的对局。' : '暂无进行中对局，点右上角「+ 开新局」试试！') +
+      (shelved.length ? '近期无进行中对局，下方可展开 30 天前已搁置的对局。' : '暂无进行中对局，点右上角「+ 开新局」立即进入地牢！') +
       '</div>';
   } else {
     for (const item of recent) listEl.appendChild(renderActiveGameCard(item, uid, fromPage));
@@ -2864,35 +2673,18 @@ function renderActiveListInto(all, uid, listEl, shelvedWrap, shelvedList, shelve
 }
 
 async function refreshActiveGames(forceCloud = false) {
-  const guestBanner = $('guest-banner');
   const user = cloud && cloud.currentUser();
-  if (!user) {
-    cachedActiveAll = [];
-    updateMyCountBadge(0);
-    if (guestBanner) guestBanner.hidden = false;
-    return [];
-  }
-  if (guestBanner) guestBanner.hidden = true;
+  if (!user) return [];
   const { all } = await fetchMergedActiveGames(user.uid, forceCloud);
   updateMyCountBadge(all.length);
   return all;
 }
 
 async function refreshMyGamesPage(forceCloud = false) {
-  const guestBox = $('mygames-guest');
-  const contentBox = $('mygames-content');
   const user = cloud && cloud.currentUser();
-  if (!user) {
-    if (guestBox) guestBox.hidden = false;
-    if (contentBox) contentBox.hidden = true;
-    return;
-  }
-  if (guestBox) guestBox.hidden = true;
-  if (contentBox) contentBox.hidden = false;
-
+  if (!user) return;
   const uid = user.uid;
-  const needCloud = forceCloud || (Date.now() - lastMyGamesFetchAt >= 30000);
-  const allActive = await refreshActiveGames(needCloud);
+  const allActive = await refreshActiveGames(forceCloud);
   if ($('my-active-count')) $('my-active-count').textContent = `共 ${allActive.length} 局`;
   renderActiveListInto(
     allActive, uid,
@@ -2900,40 +2692,30 @@ async function refreshMyGamesPage(forceCloud = false) {
     $('my-shelved-list'), $('my-shelved-summary'), 'mygames',
   );
 
-  const finBox = $('my-finished-list');
   const finCount = $('my-finished-count');
-  if (!needCloud && finBox && finBox.children.length > 0 && !finBox.querySelector('.hint')) {
-    return;
-  }
-  if (finBox && !finBox.children.length) {
-    finBox.innerHTML = '<div class="hint">加载我的已结束对局…</div>';
-  }
   try {
-    const raw = await cloud.listMyGames(50);
-    lastMyGamesFetchAt = Date.now();
-    const games = raw.map(normalizePlainGame).filter((g) => !g.hiddenByOwner);
-    schedulePendingPoll(games);
-    if (finCount) finCount.textContent = `共 ${games.length} 局`;
-    if (!games.length) {
-      if (finBox) finBox.innerHTML = '<div class="hint">暂无已结束对局。完成一局（通关/死亡/#quit）后会自动出现在这里。</div>';
-      return;
-    }
-    if (finBox) {
-      finBox.innerHTML = '';
-      for (const g of games) finBox.appendChild(buildGalleryCard(g, 'mygames'));
-    }
+    const raw = await cloud.listMyGames(200);
+    verifiedGamesCache = raw.map(normalizePlainGame).filter((g) => !g.hiddenByOwner);
+    if (finCount) finCount.textContent = `共 ${verifiedGamesCache.length} 局`;
+    renderVerifiedGallery();
   } catch (e) {
-    if (finBox) finBox.innerHTML = '<div class="hint">暂时无法拉取已结束对局：' + (e && e.message ? e.message : e) + '</div>';
+    const finBox = $('my-finished-list');
+    if (finBox) finBox.innerHTML = '<div class="hint">读取本地录像库失败：' + (e && e.message ? e.message : e) + '</div>';
   }
 }
 
 async function showMyGames(forceCloud = true) {
   if (S && !S.over && !S.buffering && !S.tabLocked && cloudActive()) {
     saveLocalSnapshot();
-    await Promise.race([syncActiveToCloud(true), new Promise((r) => setTimeout(r, 2000))]);
+    await Promise.race([syncActiveToCloud(true), new Promise((r) => setTimeout(r, 1500))]);
   }
   try { sessionStorage.removeItem('airstring_last_active_game'); } catch (e) { }
   stopReplayPlayback();
+  closeDumplogModal();
+  clearDangerShield();
+  clearCursorPos();
+  hideImeWarn();
+  toggleNotesDrawer(false);
   R = null;
   teardownCurrentSession();
   S = null;
@@ -2946,12 +2728,13 @@ async function showMyGames(forceCloud = true) {
   $('buffer-overlay').hidden = true;
   $('tab-lock-overlay').hidden = true;
   $('game').hidden = true;
-  $('setup').hidden = true;
   if ($('newgame')) $('newgame').hidden = true;
   if ($('replay')) $('replay').hidden = true;
   if ($('mygames')) $('mygames').hidden = false;
   setTopNavActive('mygames');
-  try { history.replaceState(null, '', '#mygames'); } catch (e) { }
+  if (location.hash && location.hash !== '#mygames') {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+  }
   await refreshMyGamesPage(forceCloud);
 }
 
@@ -2978,8 +2761,7 @@ async function watchActiveGameById(uid, gameId, fromPage = 'mygames') {
     framesMatched: snap.turns || 0,
     createdAt: snap.startedAt || '',
     recordingSha256: '',
-    publicRecordingPath: null,
-    maxDlvl: snap.dlvl || 1,
+    maxDlvl: snap.maxDlvl || snap.dlvl || 1,
     outcome: null,
     deathReason: '进行中对局',
     parentGameId: snap.parentGameId || null,
@@ -2990,22 +2772,21 @@ async function watchActiveGameById(uid, gameId, fromPage = 'mygames') {
 
 async function loadBestSnapshot(uid, gameId) {
   const local = await idbGetGame(uid, gameId);
-  let remote = null;
+  let stored = null;
   try {
-    if (cloudActive()) remote = await cloud.loadActiveGame(gameId);
+    if (cloudActive()) stored = await cloud.loadActiveGame(gameId);
   } catch (e) { }
-  if (remote && remote.deleted) remote = null;
-  if (!local && !remote) return null;
-  if (local && !remote) return local;
-  if (!local && remote) return remote;
+  if (!local && !stored) return null;
+  if (local && !stored) return local;
+  if (!local && stored) return stored;
   const lt = local.turns || 0;
-  const rt = remote.turns || 0;
-  if (rt > lt) return remote;
+  const rt = stored.turns || 0;
+  if (rt > lt) return stored;
   if (lt > rt) return local;
-  return String(remote.updatedAt || '') > String(local.updatedAt || '') ? remote : local;
+  return String(stored.updatedAt || '') > String(local.updatedAt || '') ? stored : local;
 }
 
-async function resumeActiveGameById(uid, gameId, asFork, returnPage = 'setup') {
+async function resumeActiveGameById(uid, gameId, asFork, returnPage = 'mygames') {
   const snap = await loadBestSnapshot(uid, gameId);
   if (!snap) {
     alert('未找到该对局记录，可能已被清理。');
@@ -3056,7 +2837,7 @@ async function forkSessionAt(sess, targetTurn) {
   /* Persist the parent active game BEFORE tearing it down to launch the fork! */
   if (!sess.over && !sess.buffering && !sess.tabLocked && cloudActive() && hasMeaningfulProgress(sess)) {
     saveLocalSnapshot();
-    await Promise.race([syncActiveToCloud(true), new Promise((r) => setTimeout(r, 2500))]);
+    await Promise.race([syncActiveToCloud(true), new Promise((r) => setTimeout(r, 1500))]);
   }
   const allTurns = (sess.records || []).filter((r) => r && r.k === 'turn');
   const sliced = targetTurn != null
@@ -3075,35 +2856,21 @@ async function forkSessionAt(sess, targetTurn) {
     replayBytes,
     expectedTurns: forkTurn,
     expectedHashes,
+    returnPage: 'mygames',
   });
 }
 
 async function onAuthChanged(user) {
-  await refreshActiveGames(true);
-  if (verifiedGamesCache.length) renderVerifiedGallery();
   if ($('mygames') && !$('mygames').hidden) {
     await refreshMyGamesPage(true);
+  } else {
+    await refreshActiveGames(true);
   }
-  if (R) {
-    updateReplayCommentAuthUi();
-    renderReplayComments();
-  }
-  /* Update drawer if currently in game */
   if (S) {
     updateDrawerSyncBanner();
-    if (user && !S.over && !S.buffering && !S.tabLocked) {
-      if (hasMeaningfulProgress(S)) {
-        saveLocalSnapshot();
-        S.dirtyCloud = true;
-        syncActiveToCloud(true);
-        showToast('已登录！当前试玩进度已自动认领并保存至你的账号。', 4500);
-      } else {
-        showToast('已登录，开始行动后将自动保存进度。', 3000);
-      }
-    }
     return;
   }
-  /* Auto-resume exact game on browser F5 refresh for signed-in user */
+  /* Auto-resume exact game on browser F5 refresh */
   if (user && !autoResumeAttempted && !location.hash.startsWith('#replay/') && location.hash !== '#mygames' && location.hash !== '#new') {
     autoResumeAttempted = true;
     let lastId = null;
@@ -3111,7 +2878,7 @@ async function onAuthChanged(user) {
     if (lastId) {
       const snap = await loadBestSnapshot(user.uid, lastId);
       if (snap && ((snap.turns || 0) >= 1 || (snap.keysTotal || 0) >= 1)) {
-        resumeActiveGameById(user.uid, lastId, false);
+        resumeActiveGameById(user.uid, lastId, false, 'mygames');
       } else {
         try { sessionStorage.removeItem('airstring_last_active_game'); } catch (e) { }
       }
@@ -3226,13 +2993,11 @@ async function startGame(plan) {
     try { sessionStorage.setItem('airstring_last_active_game', gameId); } catch (e) { }
   }
 
-  gameReturnPage = plan
-    ? (plan.returnPage || gameReturnPage || 'setup')
-    : (newGameFromPage || 'setup');
+  gameReturnPage = 'mygames';
   const gameBackBtn = $('btn-game-back');
   if (gameBackBtn) {
-    gameBackBtn.textContent = gameReturnPage === 'mygames' ? '← 对局' : '← 大厅';
-    gameBackBtn.title = gameReturnPage === 'mygames' ? '保存并返回对局列表' : '保存并返回大厅';
+    gameBackBtn.textContent = '← 对局';
+    gameBackBtn.title = '保存并返回我的对局';
   }
   stopReplayPlayback();
   R = null;
@@ -3243,7 +3008,6 @@ async function startGame(plan) {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
   }
   document.body.classList.add('in-game');
-  $('setup').hidden = true;
   $('game').hidden = false;
   $('gameover').hidden = true;
   $('tab-lock-overlay').hidden = true;
@@ -3313,17 +3077,24 @@ function handleGameOver(status) {
   const frames = S.lastFrame ? S.lastFrame.frame + 1 : 0;
   S.records.push({ k: 'end', status, turns, frames, keysTotal: S.keysTotal });
 
-  const useCloud = cloudActive();
   const user = cloud && cloud.currentUser();
   if (user) {
     idbDeleteGame(user.uid, S.id);
   }
-  if (useCloud) {
-    const endRec = S.records[S.records.length - 1];
-    const sess = S;
-    sess.syncChain = sess.syncChain.then(async () => {
+  const endRec = S.records[S.records.length - 1];
+  const sess = S;
+  const recStr = recordingText();
+  const inferred = inferOutcomeFromMessages(sess.messages, status);
+  const maxDlvl = Math.max(sess.maxDlvl || 1, (sess.lastFrame && sess.lastFrame.dlevel) || 1);
+  const thumb = buildClientAsciiThumb(sess.mapRows, sess.mapColors);
+  sess.outcome = inferred.outcome;
+  sess.deathReason = inferred.deathReason;
+
+  let finalizedDocPromise = Promise.resolve(null);
+  if (cloudActive()) {
+    finalizedDocPromise = sess.syncChain = sess.syncChain.then(async () => {
       try {
-        await cloud.finalizeGame({
+        return await cloud.finalizeGame({
           gameId: sess.id, seed: sess.seed, seedSource: sess.seedSource,
           date: sess.date, options: sess.options,
           parentGameId: sess.parentGameId || null,
@@ -3331,9 +3102,16 @@ function handleGameOver(status) {
           restored: null,
           end: status, turns: endRec.turns, frames: endRec.frames,
           keysTotal: endRec.keysTotal,
-          recordingText: recordingText(),
+          maxDlvl,
+          outcome: inferred.outcome,
+          deathReason: inferred.deathReason,
+          thumb,
+          recordingText: recStr,
         });
-      } catch (e) { sess.uploadFailed = true; }
+      } catch (e) {
+        sess.uploadFailed = true;
+        return null;
+      }
     });
   }
 
@@ -3341,10 +3119,7 @@ function handleGameOver(status) {
   go.hidden = false;
   go.innerHTML = '';
   go.append(document.createTextNode(
-    `本局结束（共 ${turns} 回合）。` +
-    (useCloud
-      ? '已自动归档上云（Storage＋Firestore），正在触发后台验真。'
-      : '游客试玩局未上云；登录 Google 后每局均可自动保存、验真并入榜。')));
+    `本局结束（共 ${turns} 回合 · Dlvl ${maxDlvl}），已自动保存至本机录像库。`));
   if (S.seedSource === 'random') {
     const d = document.createElement('div');
     d.className = 'seed';
@@ -3354,23 +3129,38 @@ function handleGameOver(status) {
   const acts = document.createElement('div');
   acts.className = 'go-actions';
   const bNew = document.createElement('button');
-  bNew.type = 'button'; bNew.className = 'primary'; bNew.textContent = '返回大厅';
-  bNew.addEventListener('click', showSetup);
+  bNew.type = 'button'; bNew.className = 'primary'; bNew.textContent = '返回我的对局';
+  bNew.addEventListener('click', () => showMyGames(true));
   acts.appendChild(bNew);
+
+  const bReplay = document.createElement('button');
+  bReplay.type = 'button';
+  bReplay.textContent = '▶ 观看回放';
+  bReplay.addEventListener('click', async () => {
+    const saved = await finalizedDocPromise;
+    if (saved) openReplay(normalizePlainGame(saved), { fromPage: 'mygames' });
+    else openReplayById(sess.id);
+  });
+  acts.appendChild(bReplay);
 
   const bDump = document.createElement('button');
   bDump.type = 'button';
   bDump.textContent = '📜 完整战报 (Dumplog)';
-  const snapSess = S;
-  bDump.addEventListener('click', () => openDumplogFromGame(snapSess));
+  bDump.addEventListener('click', () => openDumplogFromGame(sess));
   acts.appendChild(bDump);
+
+  const bExp = document.createElement('button');
+  bExp.type = 'button';
+  bExp.textContent = '⬇ 导出 .jsonl';
+  bExp.addEventListener('click', () => downloadJsonlFile(sess.id, recStr));
+  acts.appendChild(bExp);
 
   if (turns >= 2) {
     const ft = Math.max(1, turns - 1);
     const bFork = document.createElement('button');
     bFork.type = 'button';
     bFork.textContent = `从死前（第 ${ft} 回合）分叉再试`;
-    bFork.addEventListener('click', () => forkSessionAt(S, ft));
+    bFork.addEventListener('click', () => forkSessionAt(sess, ft));
     acts.appendChild(bFork);
   }
   go.appendChild(acts);
@@ -3379,62 +3169,24 @@ function handleGameOver(status) {
   renderBar();
 }
 
-let newGameFromPage = 'setup';
-let gameReturnPage = 'setup';
+let newGameFromPage = 'mygames';
+let gameReturnPage = 'mygames';
 
 function leaveGame() {
-  if (S && !S.over && !S.buffering && !cloudActive() && hasMeaningfulProgress(S)) {
-    if (!confirm('当前为游客试玩，返回将丢失本局进度（登录 Google 可自动保存）。确定返回吗？')) {
-      return;
-    }
-  }
-  if (gameReturnPage === 'mygames') showMyGames(true);
-  else showSetup();
+  showMyGames(true);
 }
 
 async function showSetup() {
-  stopReplayPlayback();
-  closeDumplogModal();
-  clearDangerShield();
-  clearCursorPos();
-  hideImeWarn();
-  toggleNotesDrawer(false);
-  R = null;
-  if ($('replay')) $('replay').hidden = true;
-  if ($('mygames')) $('mygames').hidden = true;
-  if ($('newgame')) $('newgame').hidden = true;
-  if (location.hash && (location.hash.startsWith('#replay/') || location.hash === '#mygames' || location.hash === '#new')) {
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
-  }
-  if (S && !S.over && !S.buffering && !S.tabLocked && cloudActive()) {
-    saveLocalSnapshot();
-    await Promise.race([syncActiveToCloud(true), new Promise((r) => setTimeout(r, 2000))]);
-  }
-  try { sessionStorage.removeItem('airstring_last_active_game'); } catch (e) { }
-  teardownCurrentSession();
-  if (document.fullscreenElement && document.exitFullscreen) {
-    document.exitFullscreen().catch(() => { });
-  }
-  document.body.classList.remove('in-game');
-  toggleGameDrawer(false);
-  toggleMsgLog(false);
-  $('buffer-overlay').hidden = true;
-  $('tab-lock-overlay').hidden = true;
-  $('game').hidden = true;
-  $('setup').hidden = false;
-  setTopNavActive('setup');
-  S = null;
-  refreshActiveGames(true);
-  loadVerifiedLobby();
+  return showMyGames(true);
 }
 
-async function showNewGame(prefill = null, fromPage = 'setup') {
-  newGameFromPage = fromPage || 'setup';
+async function showNewGame(prefill = null, fromPage = 'mygames') {
+  newGameFromPage = fromPage || 'mygames';
   stopReplayPlayback();
   R = null;
   if (S && !S.over && !S.buffering && !S.tabLocked && cloudActive()) {
     saveLocalSnapshot();
-    await Promise.race([syncActiveToCloud(true), new Promise((r) => setTimeout(r, 2000))]);
+    await Promise.race([syncActiveToCloud(true), new Promise((r) => setTimeout(r, 1500))]);
   }
   try { sessionStorage.removeItem('airstring_last_active_game'); } catch (e) { }
   teardownCurrentSession();
@@ -3448,13 +3200,12 @@ async function showNewGame(prefill = null, fromPage = 'setup') {
   $('buffer-overlay').hidden = true;
   $('tab-lock-overlay').hidden = true;
   $('game').hidden = true;
-  $('setup').hidden = true;
   if ($('replay')) $('replay').hidden = true;
   if ($('mygames')) $('mygames').hidden = true;
   if ($('newgame')) $('newgame').hidden = false;
   const backBtn = $('btn-newgame-back');
-  if (backBtn) backBtn.textContent = newGameFromPage === 'mygames' ? '← 返回对局' : '← 返回大厅';
-  setTopNavActive('');
+  if (backBtn) backBtn.textContent = '← 返回我的对局';
+  setTopNavActive('newgame');
   try { history.replaceState(null, '', '#new'); } catch (e) { }
 
   if (prefill) {
@@ -3546,13 +3297,13 @@ $('btn-fork-now').addEventListener('click', () => {
   toggleGameDrawer(false);
   forkSessionAt(S, t);
 });
-$('btn-newgame').addEventListener('click', () => showSetup());
+$('btn-newgame').addEventListener('click', () => showMyGames(true));
 if ($('btn-game-back')) {
   $('btn-game-back').addEventListener('click', () => leaveGame());
 }
 
 /* Multi-tab lock actions */
-$('btn-tab-back').addEventListener('click', () => showSetup());
+$('btn-tab-back').addEventListener('click', () => showMyGames(true));
 $('btn-tab-reclaim').addEventListener('click', async () => {
   if (!S) return;
   const gid = S.id;
@@ -3564,19 +3315,8 @@ $('btn-tab-reclaim').addEventListener('click', async () => {
     const latest = await loadBestSnapshot(user.uid, gid);
     const curTurns = S.lastFrame ? (S.lastFrame.turn || 0) : 0;
     if (latest && (latest.turns || 0) > curTurns) {
-      resumeActiveGameById(user.uid, gid, false);
+      resumeActiveGameById(user.uid, gid, false, 'mygames');
     }
-  }
-});
-
-/* Guest sign-in & active list refresh */
-$('btn-guest-signin').addEventListener('click', () => {
-  if (cloud && cloud.signIn) {
-    cloud.signIn().catch((e) => {
-      alert('Google 登录未完成：' + (e && e.message ? e.message : '请检查浏览器弹窗拦截或域名授权'));
-    });
-  } else {
-    alert('当前环境未连接 Firebase 登录服务。');
   }
 });
 
@@ -3619,7 +3359,7 @@ $('overlay-close-x').addEventListener('click', () => {
   else sendKey(' ');
 });
 
-/* Phase 2b Gallery filters, role select, sort, search & +开新局 anchor */
+/* Local replay library filters, role select, sort, search & back button */
 if ($('lobby-filters')) {
   $('lobby-filters').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-filter]');
@@ -3640,17 +3380,11 @@ if ($('lobby-sort')) {
 if ($('lobby-search')) {
   $('lobby-search').addEventListener('input', () => renderVerifiedGallery());
 }
-if ($('btn-open-newgame')) {
-  $('btn-open-newgame').addEventListener('click', () => showNewGame(null, 'setup'));
-}
 if ($('btn-newgame-back')) {
-  $('btn-newgame-back').addEventListener('click', () => {
-    if (newGameFromPage === 'mygames') showMyGames(false);
-    else showSetup();
-  });
+  $('btn-newgame-back').addEventListener('click', () => showMyGames(false));
 }
 
-/* ---------------- Phase 2: YouTube-style Replay Theater + Frame Cache + 1-Click Fork ---------------- */
+/* ---------------- Phase 2: Offline Replay Theater + Frame Cache + 1-Click Fork ---------------- */
 let R = null; /* active replay theater session */
 
 function stopReplayPlayback() {
@@ -3662,7 +3396,6 @@ function stopReplayPlayback() {
 }
 
 function closeReplay(goBack = true) {
-  const fromPage = (R && R.fromPage) || 'setup';
   closeInspectModal();
   stopReplayPlayback();
   if (R) {
@@ -3675,18 +3408,7 @@ function closeReplay(goBack = true) {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
   }
   if (goBack) {
-    if (fromPage === 'mygames') {
-      showMyGames(false);
-    } else {
-      $('game').hidden = true;
-      if ($('mygames')) $('mygames').hidden = true;
-      if ($('newgame')) $('newgame').hidden = true;
-      $('setup').hidden = false;
-      setTopNavActive('setup');
-      document.body.classList.remove('in-game');
-      refreshActiveGames(false);
-      loadVerifiedLobby();
-    }
+    showMyGames(false);
   }
 }
 
@@ -3904,10 +3626,6 @@ function renderReplayFrame(idx) {
   }
   const inspSide = $('btn-rep-inspect-side');
   if (inspSide) inspSide.disabled = false;
-  const turnLbl = $('rep-comment-turn-label');
-  if (turnLbl) {
-    turnLbl.textContent = `📍 关联当前第 ${snap.turn} 回合`;
-  }
 }
 
 function startReplayPlayback() {
@@ -3948,23 +3666,12 @@ function renderReplayPassport(g) {
     box.appendChild(row);
   };
   const roleZh = (ROLES[g.roleKey] && ROLES[g.roleKey].zh) || g.roleKey;
-  kv('状态', `✓ 已验真（${g.framesMatched}/${g.framesCompared} 帧）`);
-  if (g.displayName) kv('玩家', g.displayName);
+  kv('模式', g.status === 'playing' ? '进行中本地快照' : (g.imported ? '本地导入录像' : '本地离线录像'));
   kv('角色', `${g.name} · ${roleZh}`);
   kv('种子', `#${g.seed}（${g.seedSource}）`);
   kv('最深层数', g.maxDlvl ? `Dlvl ${g.maxDlvl}` : 'Dlvl 1');
-  kv('结局', g.outcome === 'ascended' ? '🏆 飞升' : g.outcome === 'died' ? '💀 阵亡' : '退出/结束');
+  kv('结局', g.status === 'playing' ? '进行中' : g.outcome === 'ascended' ? '🏆 飞升' : g.outcome === 'died' ? '💀 阵亡' : '退出/结束');
   if (g.deathReason) kv('战报', g.deathReason);
-  if (g.batch) kv('批次', g.batch + (g.provenance ? ` (${g.provenance})` : ''));
-  if (g.lineageId) {
-    const linSpan = document.createElement('span');
-    linSpan.className = 'v';
-    linSpan.title = g.lineageId;
-    linSpan.textContent = g.lineageId.length > 26
-      ? g.lineageId.slice(0, 10) + '…' + g.lineageId.slice(-14)
-      : g.lineageId;
-    kv('谱系', '', linSpan);
-  }
   if (g.recordingSha256) kv('SHA-256', g.recordingSha256.slice(0, 16) + '…');
   if (g.parentGameId) {
     const pBtn = document.createElement('button');
@@ -3979,55 +3686,12 @@ function renderReplayPassport(g) {
 async function loadForkTree(gameId) {
   const box = $('rep-forks-list');
   if (!box) return;
-  const cfg = globalThis.AIRSTRING_FIREBASE_CONFIG;
-  const project = cfg && cfg.projectId;
-  if (!project || project.startsWith('REPLACE_')) {
-    box.innerHTML = '<div class="hint">本地模式无分叉树索引。</div>';
-    return;
-  }
-  box.innerHTML = '<div class="hint">查询子分叉中…</div>';
+  box.innerHTML = '<div class="hint">查询本地分叉中…</div>';
   try {
-    const url = 'https://firestore.googleapis.com/v1/projects/' +
-      encodeURIComponent(project) + '/databases/(default)/documents:runQuery';
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        structuredQuery: {
-          from: [{ collectionId: 'games' }],
-          where: {
-            compositeFilter: {
-              op: 'AND',
-              filters: [
-                {
-                  fieldFilter: {
-                    field: { fieldPath: 'parentGameId' },
-                    op: 'EQUAL',
-                    value: { stringValue: gameId },
-                  },
-                },
-                {
-                  fieldFilter: {
-                    field: { fieldPath: 'status' },
-                    op: 'EQUAL',
-                    value: { stringValue: 'verified' },
-                  },
-                },
-              ],
-            },
-          },
-          orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }],
-          limit: 20,
-        },
-      }),
-    });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const rows = await r.json();
-    const forks = rows
-      .filter((x) => x.document && x.document.fields)
-      .map((x) => parseGameDoc(x.document));
+    const raw = await cloud.listForksOf(gameId);
+    const forks = raw.map(normalizePlainGame).filter((g) => !g.hiddenByOwner);
     if (!forks.length) {
-      box.innerHTML = '<div class="hint">暂无公开已验真分叉。拖动进度条到任意回合，点左侧「分叉由我来打」成为第一条分支！</div>';
+      box.innerHTML = '<div class="hint">暂无本地子分叉。拖动进度条到任意回合，点左侧「⚡ 从当前回合分叉由我来打」即可开启新分支！</div>';
       return;
     }
     box.innerHTML = '';
@@ -4046,41 +3710,35 @@ async function loadForkTree(gameId) {
 
       const meta = document.createElement('div');
       meta.className = 'fork-tree-meta';
-      meta.textContent = `Dlvl:${fk.maxDlvl || 1} · 共 ${fk.turns} 回合 · ${fk.deathReason || fk.outcome || '已验真'}`;
+      meta.textContent = `Dlvl:${fk.maxDlvl || 1} · 共 ${fk.turns} 回合 · ${fk.deathReason || fk.outcome || '本地录像'}`;
 
       item.append(top, meta);
-      if (fk.publicRecordingPath) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'mini-btn';
-        b.textContent = '▶ 观看此分支';
-        b.addEventListener('click', () => openReplay(fk));
-        item.appendChild(b);
-      }
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mini-btn';
+      b.textContent = '▶ 观看此分支';
+      b.addEventListener('click', () => openReplay(fk, { fromPage: 'mygames' }));
+      item.appendChild(b);
       box.appendChild(item);
     }
   } catch (e) {
-    box.innerHTML = '<div class="hint">分叉树查询暂不可用（索引构建中或网络不可达）。</div>';
+    box.innerHTML = '<div class="hint">读取本地分叉树失败。</div>';
   }
 }
 
 async function openReplayById(gameId) {
   const g = await fetchGameDocById(gameId);
   if (!g) {
-    alert('未找到该公开已验真对局：' + gameId);
+    alert('本机录像库中未找到该对局：' + gameId);
     return;
   }
-  if (!canWatchGame(g)) {
-    alert('该历史对局尚未生成公开录像文件。');
-    return;
-  }
-  openReplay(g, { fromPage: 'setup' });
+  openReplay(g, { fromPage: 'mygames' });
 }
 
 async function openReplay(gameDoc, opts = {}) {
   const snapshot = opts && opts.snapshot ? opts.snapshot : null;
-  const fromPage = (opts && opts.fromPage) || 'setup';
-  if (!gameDoc || (!snapshot && !canWatchGame(gameDoc))) {
+  const fromPage = (opts && opts.fromPage) || 'mygames';
+  if (!gameDoc) {
     alert('该对局暂无可读取的录像文件。');
     return;
   }
@@ -4090,7 +3748,6 @@ async function openReplay(gameDoc, opts = {}) {
   const sid = activeSessionToken;
 
   document.body.classList.remove('in-game');
-  $('setup').hidden = true;
   $('game').hidden = true;
   if ($('newgame')) $('newgame').hidden = true;
   if ($('mygames')) $('mygames').hidden = true;
@@ -4101,14 +3758,14 @@ async function openReplay(gameDoc, opts = {}) {
   }
 
   const roleZh = (ROLES[gameDoc.roleKey] && ROLES[gameDoc.roleKey].zh) || gameDoc.roleKey;
-  $('rep-title').textContent = `${gameDoc.displayName || gameDoc.name} · ${roleZh} · 种子 #${gameDoc.seed}`;
+  $('rep-title').textContent = `${gameDoc.name || gameDoc.displayName || 'fleck'} · ${roleZh} · 种子 #${gameDoc.seed}`;
   $('rep-badge').textContent = snapshot ? `进行中 · T${gameDoc.turns}`
-    : gameDoc.status === 'pending' ? '⏳ 待验真（本人录像）'
-    : gameDoc.outcome === 'ascended' ? '🏆 飞升 · 已验真'
-    : gameDoc.outcome === 'died' ? '💀 阵亡 · 已验真'
-    : `✓ ${gameDoc.framesMatched} 帧已验真`;
-  $('btn-rep-back').textContent = fromPage === 'mygames' ? '← 返回对局' : '← 返回大厅';
-  $('btn-rep-share').hidden = !gameDoc.publicRecordingPath;
+    : gameDoc.outcome === 'ascended' ? '🏆 飞升 · 本地录像'
+    : gameDoc.outcome === 'died' ? '💀 阵亡 · 本地录像'
+    : gameDoc.imported ? '📥 本地导入录像'
+    : `本地录像 · ${gameDoc.frames} 帧`;
+  $('btn-rep-back').textContent = '← 返回我的对局';
+  if ($('btn-rep-export')) $('btn-rep-export').hidden = false;
   $('btn-rep-fork').disabled = true;
   if ($('btn-rep-inspect')) $('btn-rep-inspect').disabled = true;
   if ($('btn-rep-inspect-side')) $('btn-rep-inspect-side').disabled = true;
@@ -4120,7 +3777,7 @@ async function openReplay(gameDoc, opts = {}) {
   $('rep-buffer-overlay').hidden = false;
   $('rep-buffer-title').textContent = '正在缓冲回放帧…';
   $('rep-buffer-fill').style.width = '5%';
-  $('rep-buffer-detail').textContent = snapshot ? '正在加载进行中进度…' : '正在下载录像流…';
+  $('rep-buffer-detail').textContent = snapshot ? '正在加载进行中进度…' : '正在读取本地录像流…';
 
   renderReplayPassport(gameDoc);
   loadForkTree(gameDoc.gameId);
@@ -4130,6 +3787,7 @@ async function openReplay(gameDoc, opts = {}) {
     fromPage,
     isSnapshot: !!snapshot,
     game: gameDoc,
+    recordingText: '',
     header: null,
     turns: [],
     frames: [],
@@ -4145,28 +3803,17 @@ async function openReplay(gameDoc, opts = {}) {
     msgLogOpen: false,
     inspectCache: new Map(),
   };
-  loadReplayComments(gameDoc, !!snapshot);
 
   try {
     let records = [];
     if (snapshot) {
       records = Array.isArray(snapshot.records) ? snapshot.records : [];
+      R.recordingText = buildRecordingTextFromSnapshot(snapshot);
     } else {
-      let text = null;
-      if (gameDoc.publicRecordingPath) {
-        const cfg = globalThis.AIRSTRING_FIREBASE_CONFIG || {};
-        const bucket = cfg.storageBucket || ((cfg.projectId || 'airstring-nethack') + '.firebasestorage.app');
-        const dlUrl = 'https://firebasestorage.googleapis.com/v0/b/' +
-          encodeURIComponent(bucket) + '/o/' +
-          encodeURIComponent(gameDoc.publicRecordingPath) + '?alt=media';
-        const resp = await fetch(dlUrl);
-        if (resp.ok) text = await resp.text();
-      }
-      if (text == null && cloudActive() && cloud.loadOwnRecording) {
-        text = await cloud.loadOwnRecording(gameDoc.gameId);
-      }
-      if (!text) throw new Error('未能读取到录像流（请检查网络或确认登录账号）');
+      const text = cloud.loadOwnRecording ? await cloud.loadOwnRecording(gameDoc.gameId) : null;
+      if (!text) throw new Error('未能从本机 IndexedDB 读取到该录像流');
       if (!R || R.sid !== sid) return;
+      R.recordingText = text;
       const lines = text.split('\n').filter((l) => l.trim());
       records = lines.map((l) => JSON.parse(l));
     }
@@ -4805,219 +4452,65 @@ function forkFromReplay() {
   });
 }
 
-/* ---------------- Phase 2b: Turn-anchored Replay Comments ---------------- */
-let replayCommentsCache = [];
-let lastCommentSentAt = 0;
+/* Top nav, My Games & .jsonl local import/export wiring */
+if ($('nav-mygames')) $('nav-mygames').addEventListener('click', () => showMyGames(false));
+if ($('nav-newgame')) $('nav-newgame').addEventListener('click', () => showNewGame(null, 'mygames'));
+if ($('btn-mygames-new')) $('btn-mygames-new').addEventListener('click', () => showNewGame(null, 'mygames'));
 
-function updateReplayCommentAuthUi() {
-  const card = $('rep-comments-card');
-  const form = $('rep-comment-form');
-  const guest = $('rep-comment-guest');
-  if (!card || !R) return;
-  const isVerifiedPublic = R.game && R.game.status === 'verified' && !R.isSnapshot;
-  card.hidden = !isVerifiedPublic;
-  if (!isVerifiedPublic) return;
-  const user = cloud && cloud.currentUser();
-  if (form) form.hidden = !user;
-  if (guest) guest.hidden = !!user;
-}
-
-function jumpReplayToTurn(targetTurn) {
-  if (!R || !R.frames.length || R.buffering) return;
-  stopReplayPlayback();
-  let bestIdx = 0;
-  for (let i = 0; i < R.frames.length; i++) {
-    if ((R.frames[i].turn || 0) <= targetTurn) bestIdx = i;
-    else break;
-  }
-  renderReplayFrame(bestIdx);
-  const stage = $('rep-stage');
-  if (stage) stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
-
-function renderReplayComments() {
-  const list = $('rep-comments-list');
-  const countEl = $('rep-comments-count');
-  if (!list) return;
-  if (countEl) countEl.textContent = replayCommentsCache.length ? `(${replayCommentsCache.length})` : '';
-  if (!replayCommentsCache.length) {
-    list.innerHTML = '<div class="hint">暂无留言，来写下第一条带回合锚点的点评吧！</div>';
-    return;
-  }
-  const me = cloud && cloud.currentUser();
-  const gameOwnerUid = R && R.game ? R.game.uid : null;
-  list.innerHTML = '';
-  for (const c of replayCommentsCache) {
-    const item = document.createElement('div');
-    item.className = 'rep-comment-item';
-
-    const head = document.createElement('div');
-    head.className = 'rep-comment-head';
-
-    const left = document.createElement('span');
-    left.className = 'rep-comment-author';
-    if (c.turn != null && Number.isFinite(c.turn)) {
-      const pill = document.createElement('button');
-      pill.type = 'button';
-      pill.className = 'comment-turn-pill';
-      pill.textContent = `T${c.turn}`;
-      pill.title = `跳转到第 ${c.turn} 回合`;
-      pill.addEventListener('click', () => jumpReplayToTurn(c.turn));
-      left.appendChild(pill);
-    }
-    left.append(document.createTextNode(c.authorName || '冒险者'));
-
-    const right = document.createElement('span');
-    right.className = 'rep-comment-meta';
-    right.append(document.createTextNode(formatRelativeTime(c.createdAt)));
-    if (me && (c.uid === me.uid || (gameOwnerUid && gameOwnerUid === me.uid))) {
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'card-link-act danger';
-      del.textContent = '删除';
-      del.addEventListener('click', async () => {
-        if (!R || !confirm('确定删除这条留言？')) return;
-        try {
-          await cloud.deleteReplayComment(R.game.gameId, c.id);
-          replayCommentsCache = replayCommentsCache.filter((x) => x.id !== c.id);
-          renderReplayComments();
-        } catch (err) {
-          alert('删除留言失败：' + (err && err.message ? err.message : err));
-        }
-      });
-      right.appendChild(del);
-    }
-
-    head.append(left, right);
-    const body = document.createElement('div');
-    body.className = 'rep-comment-text';
-    body.textContent = c.text || '';
-
-    item.append(head, body);
-    list.appendChild(item);
-  }
-}
-
-async function loadReplayComments(gameDoc, isSnapshot) {
-  replayCommentsCache = [];
-  if (R) R.isSnapshot = !!isSnapshot;
-  updateReplayCommentAuthUi();
-  const list = $('rep-comments-list');
-  const countEl = $('rep-comments-count');
-  if (countEl) countEl.textContent = '';
-  if (!list || isSnapshot || !gameDoc || gameDoc.status !== 'verified') return;
-
-  const cfg = globalThis.AIRSTRING_FIREBASE_CONFIG;
-  const project = cfg && cfg.projectId;
-  if (!project || project.startsWith('REPLACE_')) {
-    list.innerHTML = '<div class="hint">本地模式暂不支持留言。</div>';
-    return;
-  }
-  list.innerHTML = '<div class="hint">加载留言中…</div>';
+async function handleImportJsonlFile(file) {
+  if (!file) return;
   try {
-    const url = 'https://firestore.googleapis.com/v1/projects/' +
-      encodeURIComponent(project) + '/databases/(default)/documents/games/' +
-      encodeURIComponent(gameDoc.gameId) + ':runQuery';
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        structuredQuery: {
-          from: [{ collectionId: 'comments' }],
-          orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' }],
-          limit: 30,
-        },
-      }),
-    });
-    if (!r.ok) {
-      if (r.status === 403) {
-        list.innerHTML = '<div class="hint">留言区即将开放（等待后端规则审核生效）。</div>';
-        return;
-      }
-      throw new Error('HTTP ' + r.status);
-    }
-    const rows = await r.json();
-    replayCommentsCache = rows
-      .filter((x) => x.document && x.document.fields)
-      .map((x) => {
-        const f = x.document.fields;
-        return {
-          id: x.document.name.split('/').pop(),
-          uid: fsVal(f.uid) || '',
-          authorName: fsVal(f.authorName) || '冒险者',
-          text: fsVal(f.text) || '',
-          turn: fsVal(f.turn),
-          createdAt: fsVal(f.createdAt) || '',
-        };
-      });
-    renderReplayComments();
-  } catch (e) {
-    list.innerHTML = '<div class="hint">留言暂不可用。</div>';
+    const text = await file.text();
+    const doc = await cloud.importRecordingJsonl(text, file.name || '');
+    await refreshMyGamesPage(true);
+    openReplay(normalizePlainGame(doc), { fromPage: 'mygames' });
+  } catch (err) {
+    alert('导入 .jsonl 录像失败：' + (err && err.message ? err.message : err));
   }
 }
+if ($('btn-import-jsonl') && $('inp-import-jsonl')) {
+  $('btn-import-jsonl').addEventListener('click', () => {
+    $('inp-import-jsonl').value = '';
+    $('inp-import-jsonl').click();
+  });
+  $('inp-import-jsonl').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) handleImportJsonlFile(file);
+  });
+}
+if ($('mygames')) {
+  $('mygames').addEventListener('dragover', (e) => {
+    e.preventDefault();
+  });
+  $('mygames').addEventListener('drop', (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) handleImportJsonlFile(file);
+  });
+}
 
-/* Top nav & My Games page wiring */
-$('nav-lobby').addEventListener('click', () => showSetup());
-$('nav-mygames').addEventListener('click', () => showMyGames(false));
-$('btn-mygames-new').addEventListener('click', () => showNewGame(null, 'mygames'));
-$('btn-mygames-signin').addEventListener('click', () => {
-  if (cloud && cloud.signIn) {
-    cloud.signIn().catch((e) => {
-      alert('Google 登录未完成：' + (e && e.message ? e.message : '请检查弹窗拦截'));
-    });
-  }
-});
-
-/* Replay controls & comment form wiring */
+/* Replay controls wiring */
 $('btn-rep-back').addEventListener('click', () => closeReplay(true));
 $('btn-rep-sameseed').addEventListener('click', () => {
   if (!R || !R.game) return;
   const g = R.game;
-  const fromPage = R.fromPage || 'setup';
   closeReplay(false);
-  showNewGame({ seed: g.seed, roleKey: g.roleKey }, fromPage);
+  showNewGame({ seed: g.seed, roleKey: g.roleKey }, 'mygames');
 });
-$('btn-rep-share').addEventListener('click', () => {
-  const url = location.href;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(url).then(() => {
-      const b = $('btn-rep-share');
-      b.textContent = '✓ 已复制链接';
-      setTimeout(() => { b.textContent = '🔗 复制链接'; }, 2000);
-    }).catch(() => prompt('复制此回放链接：', url));
-  } else {
-    prompt('复制此回放链接：', url);
-  }
-});
-$('rep-comment-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  if (!R || !R.game || !cloudActive()) return;
-  const inp = $('rep-comment-input');
-  const text = (inp.value || '').trim();
-  if (!text) return;
-  if (Date.now() - lastCommentSentAt < 5000) {
-    alert('发言太快啦，请 5 秒后再试。');
-    return;
-  }
-  const sendBtn = $('btn-rep-comment-send');
-  const includeTurn = $('rep-comment-turn-chk') && $('rep-comment-turn-chk').checked;
-  const curTurn = (R.frames && R.frames[R.curIdx]) ? (R.frames[R.curIdx].turn || 0) : null;
-  if (sendBtn) sendBtn.disabled = true;
-  try {
-    const created = await cloud.addReplayComment(R.game.gameId, {
-      text,
-      turn: includeTurn ? curTurn : null,
-    });
-    lastCommentSentAt = Date.now();
-    inp.value = '';
-    replayCommentsCache.unshift(created);
-    renderReplayComments();
-  } catch (err) {
-    alert('留言提交失败（若规则刚提交审核请稍后再试）：' + (err && err.message ? err.message : err));
-  } finally {
-    if (sendBtn) sendBtn.disabled = false;
-  }
-});
+if ($('btn-rep-export')) {
+  $('btn-rep-export').addEventListener('click', () => {
+    if (!R || !R.game) return;
+    const text = R.recordingText || '';
+    if (!text) {
+      alert('当前录像尚未加载完成，请稍后再试。');
+      return;
+    }
+    downloadJsonlFile(R.game.gameId, text);
+    const b = $('btn-rep-export');
+    b.textContent = '✓ 已导出';
+    setTimeout(() => { b.textContent = '⬇ 导出 .jsonl'; }, 1800);
+  });
+}
 $('btn-rep-start').addEventListener('click', () => { stopReplayPlayback(); renderReplayFrame(0); });
 $('btn-rep-rew').addEventListener('click', () => { stopReplayPlayback(); if (R) renderReplayFrame(R.curIdx - 5); });
 $('btn-rep-prev').addEventListener('click', () => { stopReplayPlayback(); if (R) renderReplayFrame(R.curIdx - 1); });
@@ -5059,7 +4552,7 @@ if ($('rep-msg-wrap')) {
 
 /* ---------------- NAO-style Complete Dumplog (Game Over & Replay Theater) ---------------- */
 let activeDumplogText = '';
-let activeDumplogFilename = 'airstring-dumplog.txt';
+let activeDumplogFilename = 'nethack-dumplog.txt';
 
 function closeDumplogModal() {
   if ($('dumplog-modal')) $('dumplog-modal').hidden = true;
@@ -5068,27 +4561,16 @@ function closeDumplogModal() {
 function formatDumplogText({ meta, mapRows, insp, recentMsgs }) {
   const hr = '--------------------------------------------------------------------------------';
   const out = [];
-  out.push('airstring · NetHack 3.6.7 Dumplog');
+  out.push('NetHack 3.6.7 · 纯离线单机版 Dumplog');
   out.push(hr);
-  if (meta.shareUrl) {
-    out.push(`Replay/Fork : ${meta.shareUrl}`);
-    out.push(
-      '在线回放分叉: 点击上方链接一键直达本局——可免费逐帧观看录像、随时暂停查看全套装备/属性/袋内物品，' +
-      '还可在任意回合点击「分叉」由你接管改写结局，或同种子重开挑战！' +
-      (meta.pendingVerify ? '（刚结束对局将在后台验真完成数秒后公开可访问）' : '')
-    );
-  } else {
-    out.push('在线回放分叉: 本局为游客试玩或本地快照，尚未公开上云；登录 Google 开局即可生成永久公开回放与分叉直达链接（https://airstring.org/）。');
-  }
+  out.push('离线回放分叉: 导出本局的 .jsonl 录像文件，拖入 https://ouut.github.io/nethack/ 即可逐帧回放、暂停查装备/袋内物品，并从任意回合分叉接管！');
   out.push(hr);
   out.push(`Game ID   : ${meta.gameId || '?'}`);
-  if (meta.displayName) out.push(`Player    : ${meta.displayName}`);
   out.push(`Options   : ${meta.options || ''}`);
   out.push(`Seed      : ${meta.seed ?? '?'} (${meta.seedSource || 'given'})  Date: ${FIXED_DATE}`);
   out.push(`Turns     : ${meta.turns ?? '?'}   Max Dlvl: ${meta.maxDlvl ?? '?'}   Outcome: ${meta.outcome || 'ended'}`);
   if (meta.deathReason) out.push(`End Note  : ${meta.deathReason}`);
   if (meta.recordingSha256) out.push(`SHA-256   : ${meta.recordingSha256}`);
-  if (meta.batch) out.push(`Batch     : ${meta.batch}  Lineage: ${meta.lineageId || '-'}`);
   out.push('');
   if (Array.isArray(mapRows) && mapRows.length) {
     out.push('=== Final Map Screenshot ===');
@@ -5123,13 +4605,8 @@ function formatDumplogText({ meta, mapRows, insp, recentMsgs }) {
     out.push('');
   }
   out.push(hr);
-  if (meta.shareUrl) {
-    out.push(`▶ 一键直达本局回放 / 任意回合分叉接管：${meta.shareUrl}`);
-    out.push('▶ 支持逐帧回放、暂停查完整背包/属性/袋内物品、从死前或任意回合分叉继续打、同种子挑战！');
-  } else {
-    out.push('▶ 登录 https://airstring.org/ 开局，每局自动生成永久可分享的回放与分叉直达链接！');
-  }
-  out.push('Generated by https://airstring.org/ (deterministic WASM verifiable NetHack 3.6.7)');
+  out.push('▶ 离线游玩 / 导入 .jsonl 回放与任意回合分叉：https://ouut.github.io/nethack/');
+  out.push('Generated by https://ouut.github.io/nethack/ (100% offline deterministic WASM NetHack 3.6.7)');
   return out.join('\n');
 }
 
@@ -5231,7 +4708,7 @@ async function openDumplogFromReplay() {
   const lastSnap = R.frames[R.frames.length - 1];
   const probeIdx = Math.max(0, R.frames.length - 2);
   const probeTurn = R.frames[probeIdx].turn || (probeIdx + 1);
-  activeDumplogFilename = `airstring-${R.game.gameId || 'replay'}.dumplog.txt`;
+  activeDumplogFilename = `nethack-${R.game.gameId || 'replay'}.dumplog.txt`;
   $('dumplog-title').textContent = `📜 Dumplog · ${R.game.gameId}`;
   modal.hidden = false;
   pre.textContent = '';
@@ -5250,13 +4727,9 @@ async function openDumplogFromReplay() {
     } catch (_) { insp = null; }
   }
   loading.hidden = true;
-  const shareUrl = (R.game && R.game.gameId && !R.isSnapshot)
-    ? ('https://airstring.org/#replay/' + encodeURIComponent(R.game.gameId))
-    : null;
   activeDumplogText = formatDumplogText({
     meta: {
       gameId: R.game.gameId,
-      displayName: R.game.displayName,
       options: R.header.options,
       seed: R.header.seed,
       seedSource: R.header.seedSource,
@@ -5265,10 +4738,6 @@ async function openDumplogFromReplay() {
       outcome: R.game.outcome || 'ended',
       deathReason: R.game.deathReason,
       recordingSha256: R.game.recordingSha256,
-      batch: R.game.batch,
-      lineageId: R.game.lineageId,
-      shareUrl,
-      pendingVerify: !!(shareUrl && R.game.status !== 'verified'),
     },
     mapRows: lastSnap.mapRows,
     insp,
@@ -5287,7 +4756,7 @@ async function openDumplogFromGame(sess) {
   const allTurns = (sess.records || []).filter((r) => r && r.k === 'turn');
   const probeCount = Math.max(1, allTurns.length - 1);
   const sliced = allTurns.slice(0, probeCount);
-  activeDumplogFilename = `airstring-${sess.id || 'game'}.dumplog.txt`;
+  activeDumplogFilename = `nethack-${sess.id || 'game'}.dumplog.txt`;
   $('dumplog-title').textContent = `📜 Dumplog · ${sess.id}`;
   modal.hidden = false;
   pre.textContent = '';
@@ -5304,22 +4773,16 @@ async function openDumplogFromGame(sess) {
     } catch (_) { insp = null; }
   }
   loading.hidden = true;
-  const shareUrl = (cloudActive() && sess.id && !sess.uploadFailed)
-    ? ('https://airstring.org/#replay/' + encodeURIComponent(sess.id))
-    : null;
-  const displayName = (cloudActive() && cloud.currentUser() && cloud.currentUser().displayName) || '';
   activeDumplogText = formatDumplogText({
     meta: {
       gameId: sess.id,
-      displayName,
       options: sess.options,
       seed: sess.seed,
       seedSource: sess.seedSource,
       turns: sess.lastFrame ? sess.lastFrame.turn : allTurns.length,
-      maxDlvl: sess.lastFrame ? sess.lastFrame.dlevel : 1,
-      outcome: 'ended',
-      shareUrl,
-      pendingVerify: !!shareUrl,
+      maxDlvl: Math.max(sess.maxDlvl || 1, (sess.lastFrame && sess.lastFrame.dlevel) || 1),
+      outcome: sess.outcome || 'ended',
+      deathReason: sess.deathReason || null,
     },
     mapRows: sess.mapRows,
     insp,
@@ -5454,12 +4917,12 @@ function checkRouteHash() {
     if (!R || R.game.gameId !== gid) openReplayById(gid);
     return;
   }
-  if (h === '#mygames') {
+  if (h === '#mygames' || h === '') {
     if ($('mygames') && $('mygames').hidden) showMyGames(true);
     return;
   }
   if (h === '#new') {
-    if ($('newgame') && $('newgame').hidden) showNewGame(null, 'setup');
+    if ($('newgame') && $('newgame').hidden) showNewGame(null, 'mygames');
     return;
   }
 }
@@ -5476,11 +4939,8 @@ applyTerminalPrefs();
 fillSetupForm();
 loadSavedVetOptions();
 renderBar();
-loadVerifiedLobby();
 if (cloud && cloud.onUserChange) {
   cloud.onUserChange((u) => onAuthChanged(u));
-} else {
-  if ($('guest-banner')) $('guest-banner').hidden = false;
 }
 checkRouteHash();
 

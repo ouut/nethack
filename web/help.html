@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d10">
-<title>帮助中心与 NetHack 新手完全指南 · airstring</title>
+<title>帮助中心与 NetHack 新手完全指南 · 纯离线单机版</title>
 <style>
 :root {
   --bg: #0b0d10;
@@ -535,13 +535,13 @@ mark.hl {
 <header class="help-header">
   <div class="help-brand">
     <span class="badge-at">@</span>
-    <span class="help-brand-title">airstring 帮助中心</span>
-    <span class="help-brand-sub">NetHack 3.6.7 · 完整文档、快捷键与新手指南</span>
+    <span class="help-brand-title">NetHack 帮助中心</span>
+    <span class="help-brand-sub">NetHack 3.6.7 纯离线单机版 · 完整文档、快捷键与新手指南</span>
   </div>
   <div class="help-header-actions">
     <button id="btn-toc-toggle" type="button" class="hdr-btn">☰ 目录</button>
     <a class="hdr-btn" href="./index.html#new">⚔ 开新局</a>
-    <a class="hdr-btn primary" href="./index.html">← 返回大厅</a>
+    <a class="hdr-btn primary" href="./index.html">← 返回我的对局</a>
   </div>
 </header>
 
@@ -552,36 +552,36 @@ mark.hl {
       <div id="search-meta">共 6 大章节 · 支持关键词即时定位</div>
     </div>
 
-    <div class="toc-group-title">一、认识 airstring</div>
+    <div class="toc-group-title">一、认识本项目</div>
     <ul class="toc-list">
       <li><a href="#what-is">1. 这个项目是干什么的？</a></li>
-      <li class="toc-sub"><a href="#core-pillars">三大核心特性（种子 / 验真 / 分叉）</a></li>
-      <li class="toc-sub"><a href="#account-modes">游客试玩 vs Google 登录</a></li>
+      <li class="toc-sub"><a href="#core-pillars">三大核心特性（纯离线 / 种子 / 分叉）</a></li>
+      <li class="toc-sub"><a href="#offline-storage">本地存储与 .jsonl 导入导出</a></li>
     </ul>
 
-    <div class="toc-group-title">二、平台使用指南</div>
+    <div class="toc-group-title">二、使用指南</div>
     <ul class="toc-list">
       <li><a href="#how-to-use">2. 怎么玩 &amp; 界面全流程</a></li>
       <li class="toc-sub"><a href="#new-game-guide">开新局、种子与老玩家选项</a></li>
-      <li class="toc-sub"><a href="#save-resume">自动保存、续打与防冲突</a></li>
+      <li class="toc-sub"><a href="#save-resume">本地自动保存、续打与防冲突</a></li>
       <li class="toc-sub"><a href="#desktop-mobile">桌面端与手机竖屏体验</a></li>
     </ul>
 
-    <div class="toc-group-title">三、airstring 增强功能</div>
+    <div class="toc-group-title">三、专属增强功能</div>
     <ul class="toc-list">
-      <li><a href="#features">3. 站内专属增强功能详解</a></li>
+      <li><a href="#features">3. 前端专属增强功能详解</a></li>
       <li class="toc-sub"><a href="#feat-danger">高危保护盾 &amp; 异常状态徽章</a></li>
       <li class="toc-sub"><a href="#feat-cursor">远视/寻路准星 &amp; # 命令补全</a></li>
       <li class="toc-sub"><a href="#feat-notes">随局记事本 &amp; 300 回合祈祷计时</a></li>
-      <li class="toc-sub"><a href="#feat-dumplog">完整战报 (Dumplog) 与一键分享</a></li>
+      <li class="toc-sub"><a href="#feat-dumplog">完整战报 (Dumplog) 与 .jsonl 导出</a></li>
     </ul>
 
-    <div class="toc-group-title">四、回放、窥视与分叉</div>
+    <div class="toc-group-title">四、回放、透视与分叉</div>
     <ul class="toc-list">
       <li><a href="#replay-fork">4. 录像回放与任意回合分叉</a></li>
-      <li class="toc-sub"><a href="#replay-theater">录像放映厅与回合锚点留言</a></li>
-      <li class="toc-sub"><a href="#replay-inspector">暂停深度查看器（零分叉查全套信息）</a></li>
-      <li class="toc-sub"><a href="#fork-mechanism">任意回合分叉与分叉家族树</a></li>
+      <li class="toc-sub"><a href="#replay-theater">离线录像放映厅与导入分享</a></li>
+      <li class="toc-sub"><a href="#replay-inspector">暂停深度透视（零分叉查全套信息）</a></li>
+      <li class="toc-sub"><a href="#fork-mechanism">任意回合分叉与本地分叉树</a></li>
     </ul>
 
     <div class="toc-group-title">五、快捷键大全</div>
@@ -604,21 +604,21 @@ mark.hl {
       <li class="toc-sub"><a href="#nh-elbereth">6.6 救命神咒 Elbereth 与脱险心法</a></li>
       <li class="toc-sub"><a href="#nh-yasd">6.7 新手十大经典死法避坑清单</a></li>
       <li class="toc-sub"><a href="#nh-roadmap">6.8 地牢 1–20 层里程碑路线图</a></li>
-      <li class="toc-sub"><a href="#nh-grow">6.9 如何用 airstring 快速变强</a></li>
+      <li class="toc-sub"><a href="#nh-grow">6.9 如何快速变强与复盘</a></li>
     </ul>
   </aside>
 
   <main class="doc" id="doc-content">
     <section class="hero-card">
-      <div class="hero-kicker">AIRSTRING · NETHACK 3.6.7 DOCUMENTATION &amp; HANDBOOK</div>
-      <h1>airstring 完整帮助中心与 NetHack 新手完全指南</h1>
+      <div class="hero-kicker">NETHACK 3.6.7 · 100% OFFLINE WASM EDITION</div>
+      <h1>NetHack 3.6.7 纯离线单机版 · 帮助中心与新手指南</h1>
       <p>
-        无论你是刚点开网页、第一次见到满屏 ASCII 字符的新手，还是打了十年 NetHack、想摸清本站 <strong>确定性验真 / 录像窥视 / 任意回合分叉 / 快捷键增强</strong> 的老玩家，这一页已经把全部内容写透。左侧支持关键词即时搜索。
+        无论你是刚点开网页、第一次见到满屏 ASCII 字符的新手，还是打了十年 NetHack、想摸清本版 <strong>纯离线保存 / 录像透视 / 任意回合分叉 / 快捷键增强 / .jsonl 录像导入导出</strong> 的老玩家，这一页已经把全部内容写透。左侧支持关键词即时搜索。
       </p>
       <div class="quick-pills">
         <a class="quick-pill" href="#what-is">🎯 项目是干什么的</a>
-        <a class="quick-pill" href="#how-to-use">🚀 3 分钟上手本站</a>
-        <a class="quick-pill" href="#features">🛠 站内增强功能</a>
+        <a class="quick-pill" href="#how-to-use">🚀 3 分钟上手</a>
+        <a class="quick-pill" href="#features">🛠 增强功能详解</a>
         <a class="quick-pill" href="#replay-fork">🎬 回放与分叉</a>
         <a class="quick-pill" href="#shortcuts">⌨️ 快捷键速查表</a>
         <a class="quick-pill" href="#beginner">🛡️ NetHack 新手教程</a>
@@ -627,92 +627,57 @@ mark.hl {
 
     <!-- ==================== 1. 项目介绍 ==================== -->
     <article class="section-card" id="what-is">
-      <h2>一、airstring 是干什么的？</h2>
+      <h2>一、这个项目是干什么的？</h2>
       <p>
-        <strong>airstring</strong> 是一个运行在浏览器里的 <strong>WebAssembly（WASM）纯字符版 NetHack 3.6.7 确定性可验真对局与回放社区</strong>。你不需要安装客户端、不用配 SSH 或 Telnet，打开浏览器（电脑或手机都可以）就能直接玩到 100% 原汁原味的 NetHack 3.6.7，并且每一局都有完整的「可复现、可验真、可回放、可分叉」能力。
+        这是一个托管在 GitHub Pages（<code>https://ouut.github.io/nethack/</code>）上的 <strong>100% 纯离线 WebAssembly（WASM）纯字符版 NetHack 3.6.7 单机客户端</strong>。<strong>零后端服务、无需注册或登录、零隐私上传</strong>——打开浏览器（电脑或手机都可以）就能直接玩到原汁原味的 NetHack 3.6.7，并且所有对局都自带「确定性种子、本地自动保存、像视频一样回放、暂停透视装备、任意回合分叉」以及 <code>.jsonl</code> 离线录像导出/导入能力。
       </p>
 
       <h3 id="core-pillars">1.1 三大核心特性</h3>
       <div class="grid-3">
         <div class="mini-card">
-          <h4>🎲 固定种子 · 确定性世界</h4>
+          <h4>🔒 100% 纯离线 · 零后端</h4>
           <p>
-            每一局都有 64 位整数种子（可指定、可随机隐藏局终揭晓），并钉死游戏内日期（月相恒定）、关闭 bones 文件、禁用 wizard/explore 模式。相同种子＋相同角色选项，整座 50 层地牢完全一致，真正支持「同题公平竞技」。
+            游戏引擎（<code>nethack.wasm</code>）完全运行在你自己的浏览器里，不依赖任何云端服务器或账号系统。所有进行中存档与历史录像全部自动存在当前浏览器的 <strong>IndexedDB</strong> 中，页面加载后即使断网也能正常游玩、回放与分叉。
           </p>
         </div>
         <div class="mini-card">
-          <h4>✅ 按键流录制 · 逐帧哈希验真</h4>
+          <h4>🎲 固定种子 · 确定性按键流</h4>
           <p>
-            本站不上传容易被篡改的二进制存档，而是完整记录你从第 1 键到终局的原始按键流与逐帧画面哈希链。对局结束后自动由云端独立验真器无头重放复现每一帧哈希，全部一致才翻为「已验真」并公开入榜。
+            每一局都有 64 位整数种子（可指定、可随机隐藏局终揭晓），并钉死游戏内日期（月相恒定）、关闭 bones 文件、禁用 wizard/explore 模式。相同种子＋相同角色选项，整座 50 层地牢完全一致，任何 <code>.jsonl</code> 录像在任何人的浏览器里都能 100% 精准复现每一帧。
           </p>
         </div>
         <div class="mini-card">
           <h4>🎬 像视频一样回放 · 任意回合分叉</h4>
           <p>
-            每一局已验真录像都能拖动进度条逐帧回看、暂停查完整背包与袋内物品，还能在<strong>任意一个回合点击「⚡ 分叉」</strong>由你接管继续打下去——复盘自己死前一步，或者接管 AI / 大佬的深层神仙残局。
+            每一局本地录像（或你从朋友那里导入的 <code>.jsonl</code> 文件）都能拖动进度条逐帧回看、暂停查完整背包与袋内物品，还能在<strong>任意一个回合点击「⚡ 分叉」</strong>由你接管继续打下去——复盘自己死前一步，或者接管朋友发来的神仙残局。
           </p>
         </div>
       </div>
 
+      <h3 id="offline-storage">1.2 本地存储与 <code>.jsonl</code> 录像分享</h3>
       <div class="callout info">
-        <strong class="c-title">关于人类玩家与 AI（如 Beam Search）同榜规则</strong>
-        airstring 遵循「验真通过即上榜、不分人机、身份自明」的开放口径：你会在大厅里看到人类玩家的对局，也会看到官方机器人账号（例如 <code>Beam Search</code>）跑出的深层树搜索对局。所有对局的来源账号、批次与谱系信息都公开透明，你随时可以点开 AI 的深层录像观摩学习，甚至在任意一层分叉接管！
-      </div>
-
-      <h3 id="account-modes">1.2 游客试玩 vs Google 登录对比</h3>
-      <div class="tbl-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>功能项</th>
-              <th>游客试玩（未登录）</th>
-              <th>Google 账号登录（推荐）</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>直接进地牢游玩 / 看大厅公开录像 / 暂停查装备</td>
-              <td>✅ 支持</td>
-              <td>✅ 支持</td>
-            </tr>
-            <tr>
-              <td>每回合自动保存（本地 + 云端）与刷新 F5 续打</td>
-              <td>❌ 刷新或关闭页面进度丢失</td>
-              <td>✅ 自动保存，跨电脑/手机无缝续打</td>
-            </tr>
-            <tr>
-              <td>中途登录认领当前试玩局</td>
-              <td>✅ 局内菜单随时点登录即可立刻认领保存</td>
-              <td>—</td>
-            </tr>
-            <tr>
-              <td>局终自动上云、后台验真、进入公开大厅</td>
-              <td>❌ 不上云、不入榜</td>
-              <td>✅ 自动归档验真，生成永久公开回放链接</td>
-            </tr>
-            <tr>
-              <td>从他人录像或自己对局「分叉」并持久保存</td>
-              <td>⚠ 仅当次浏览器有效</td>
-              <td>✅ 自动保存为你的独立时间线并记入分叉家族树</td>
-            </tr>
-            <tr>
-              <td>发表回放回合锚点留言 / 软删除自己的历史局</td>
-              <td>❌ 仅可浏览留言</td>
-              <td>✅ 支持发表、带回合跳转锚点与管理自己的对局</td>
-            </tr>
-          </tbody>
-        </table>
+        <strong class="c-title">无需登录，打开即用；数据完全归你自己掌控</strong>
+        <ul>
+          <li><strong>自动保存</strong>：每走完一个回合自动写入本机浏览器 IndexedDB，按 F5 刷新或重新打开网页都能无缝续打。</li>
+          <li><strong>导出备份（⬇ .jsonl）</strong>：任意进行中对局、已结束录像卡片、结算页或放映厅右上角都可一键导出体积很小的纯文本 <code>.jsonl</code> 按键流文件，既可当永久本地备份，也可直接发给朋友。</li>
+          <li><strong>导入回放/分叉（📥 导入 .jsonl 录像）</strong>：点击首页「📥 导入 .jsonl 录像」或<strong>直接把 <code>.jsonl</code> 文件拖拽到页面上</strong>，即可离线播放录像、透视任意回合的装备/袋子，并在任意回合分叉亲自接管！</li>
+          <li><strong>清理浏览器数据提醒</strong>：因为没有云端服务器，如果清空浏览器站点数据（IndexedDB），未导出的本地进度会被一并清除；珍贵对局建议随时点 <code>⬇ .jsonl</code> 备份到硬盘。</li>
+        </ul>
       </div>
     </article>
 
     <!-- ==================== 2. 平台使用指南 ==================== -->
     <article class="section-card" id="how-to-use">
       <h2>二、项目怎么使用？（界面与全流程）</h2>
-      <p>网站顶部导航栏分为 3 个核心区域：左侧 <strong>大厅</strong>、<strong>对局</strong>，以及最右上角的 <strong>账号区 + ❓ 帮助</strong>。</p>
+      <p>顶部导航栏十分简洁：左侧是 <strong>我的对局</strong>、<strong>+ 开新局</strong>，最右上角是 <strong>❓ 帮助</strong>。</p>
       <ul>
-        <li><strong>大厅</strong>：浏览全站所有公开已验真录像卡片（每张卡片带纯黑彩色 ASCII 终局缩略图、职业、玩家、种子、最深层数与回合数）。支持按 <strong>全部 / 🏆 飞升 / 💀 阵亡 / ⚡ 分叉 / 🕳 深层</strong>、职业下拉、排序（最新 / 最深层数 / 最长回合）以及关键词搜索快速筛选。</li>
-        <li><strong>对局（#mygames）</strong>：登录后集中管理你的全部资产——上半部分是你的 <strong>进行中对局</strong>（支持同时开多局，点击卡片即可缓冲续打，也支持直接回放或删除；超过 30 天未操作的会自动折叠进「已搁置对局」不占视线），下半部分是你已结束的对局（显示验真状态，支持房主软删除隐藏）。</li>
-        <li><strong>+ 开新局（#new）</strong>：点击大厅或对局页右上角的 <code>+ 开新局</code> 进入独立的配置页。</li>
+        <li><strong>我的对局（默认首页）</strong>：
+          <ul>
+            <li>上半部分是你的 <strong>进行中对局</strong>（每张卡片带纯黑彩色 ASCII 缩略图、HP、层数与回合数，支持同时开多局，点击卡片即可缓冲续打，也支持直接回放、导出 <code>.jsonl</code> 或删除；超过 30 天未操作的会自动折叠进「已搁置对局」）。</li>
+            <li>下半部分是你的 <strong>本地录像库</strong>（所有打完的对局和导入的录像都存这里），支持按 <strong>全部 / 🏆 飞升 / 💀 阵亡 / ⚡ 分叉 / 📥 导入</strong>、职业下拉、排序（最新 / 最深层数 / 最长回合）以及关键词搜索快速筛选。</li>
+          </ul>
+        </li>
+        <li><strong>+ 开新局（#new）</strong>：点击顶部或首页右上角的 <code>+ 开新局</code> 进入配置页。</li>
       </ul>
 
       <h3 id="new-game-guide">2.1 开新局：角色、种子与老玩家选项</h3>
@@ -721,10 +686,10 @@ mark.hl {
         <li><strong>选种子模式</strong>：
           <ul>
             <li><strong>指定种子</strong>：输入任意 <code>0 – 2^64-1</code> 整数（如 <code>42</code> 或 <code>55</code>），适合和朋友同题挑战、复现特定开局。</li>
-            <li><strong>随机种子</strong>：由浏览器加密随机数生成，游玩期间隐藏真实种子值防剧透，对局结束后自动揭晓，届时可分享给他人复现。</li>
+            <li><strong>随机种子</strong>：由浏览器加密随机数生成，游玩期间隐藏真实种子值防剧透，对局结束后自动揭晓，届时可把种子或 <code>.jsonl</code> 分享给朋友。</li>
           </ul>
         </li>
-        <li><strong>配置老玩家选项（NETHACKOPTIONS）</strong>：以下白名单选项会随账号/浏览器本地自动记忆，并写入录制 header（100% 通过云端验真）：
+        <li><strong>配置老玩家选项（NETHACKOPTIONS）</strong>：以下白名单选项会自动记忆在浏览器本地，并写入录制 header 确保 100% 确定性复现：
           <div class="tbl-wrap">
             <table>
               <thead><tr><th>选项名</th><th>作用说明</th><th>推荐设置</th></tr></thead>
@@ -742,12 +707,12 @@ mark.hl {
         </li>
       </ol>
 
-      <h3 id="save-resume">2.2 自动保存、缓冲续打与防冲突保护</h3>
+      <h3 id="save-resume">2.2 本地自动保存、缓冲续打与防冲突保护</h3>
       <ul>
-        <li><strong>零手工存档</strong>：登录状态下，你每走完一个回合都会即时写入浏览器 IndexedDB，并在后台定时/切屏/返回时自动同步至云端。不用找保存按钮，也不用担心断电丢档。</li>
-        <li><strong>视频式静音缓冲续打</strong>：因为平台只存按键流不存二进制快照，当你重新打开一局第 4,000 回合的对局时，引擎会在静音高速模式下把历史按键流逐帧快进到你离开的那一刻（屏幕显示缓冲进度条并核对帧哈希）。几千回合通常只需几秒钟。</li>
+        <li><strong>零手工存档</strong>：无需任何登录，你每走完一个回合都会即时写入本机浏览器 IndexedDB，关闭页面或刷新后都会自动保留。</li>
+        <li><strong>视频式静音缓冲续打</strong>：因为只存按键流不存臃肿的二进制快照，当你重新打开一局第 4,000 回合的对局时，引擎会在静音高速模式下把历史按键流逐帧快进到你离开的那一刻（屏幕显示缓冲进度条并核对帧哈希）。几千回合通常只需几秒钟。</li>
         <li><strong>同设备多标签页防双写锁</strong>：同一浏览器开两个标签页进同一局时，旧标签页会自动锁定提示「你已在另一个标签页继续本局」，避免覆盖进度；点「在此页重新接管」即可切回。</li>
-        <li><strong>跨设备分歧自动保护</strong>：如果手机和电脑各自离线推进了同一局并走出不同路线，同步时不会粗暴覆盖任何一方，而是自动把其中一条分叉为独立新局，两边进度全部保留。</li>
+        <li><strong>跨设备迁移</strong>：想把电脑上的进度搬到手机或另一台电脑？点对局卡片上的 <code>⬇ .jsonl</code> 导出文件，在另一台设备拖入导入，再从最后回合点「⚡ 从当前回合分叉由我来打」即可无缝续打！</li>
       </ul>
 
       <h3 id="desktop-mobile">2.3 桌面端与手机竖屏体验</h3>
@@ -755,7 +720,7 @@ mark.hl {
         <div class="mini-card">
           <h4>💻 桌面端：纯黑 Curses 键盘优先终端</h4>
           <p>
-            进入对局后自动隐藏网站外壳、铺满 <code>100dvh</code> 纯黑终端；默认隐藏底部触控栏把空间全部留给 80×21 地图（可点右上角 <code>⌨</code> 随时呼出/收起触控栏，点 <code>⛶</code> 进入真全屏）。顶部 <code>← 返回</code> 随时保存返回大厅或对局页。
+            进入对局后自动隐藏网站外壳、铺满 <code>100dvh</code> 纯黑终端；默认隐藏底部触控栏把空间全部留给 80×21 地图（可点右上角 <code>⌨</code> 随时呼出/收起触控栏，点 <code>⛶</code> 进入真全屏）。顶部 <code>← 对局</code> 随时保存返回首页。
           </p>
         </div>
         <div class="mini-card">
@@ -769,13 +734,14 @@ mark.hl {
 
     <!-- ==================== 3. 站内增强功能 ==================== -->
     <article class="section-card" id="features">
-      <h2>三、airstring 专属增强功能详解</h2>
-      <p>在不破坏 NetHack 3.6.7 内核规则与 100% 确定性验真前提下，我们在前端为玩家做了大量实用增强：</p>
+      <h2>三、专属增强功能详解</h2>
+      <p>在不破坏 NetHack 3.6.7 内核规则与 100% 确定性复现的前提下，我们在前端做了大量实用增强：</p>
 
-      <h3 id="feat-danger">3.1 高危保护盾（Danger Guard）与具体中文异常状态</h3>
+      <h3 id="feat-danger">3.1 高危保护盾（Danger Guard）、彩色分类菜单与中文异常状态</h3>
       <ul>
         <li><strong>高危警报保护盾</strong>：当引擎输出致命风险消息（如开始石化 <code>turning to stone</code>、致命食物中毒 <code>food poisoning</code>、史莱姆化 <code>turning into slime</code>、绝症、濒死血线等），地图上方会立刻弹出红色 <strong>🛑 高危警报</strong>，并自动 <strong>锁定移动键 650 毫秒</strong>，防止连按方向键手滑送命！按 <kbd>Space</kbd> 或 <kbd>Esc</kbd>（或点「解除」）即可继续操作，也可在局内菜单 <code>☰</code> 自由开关。</li>
-        <li><strong>具体中文异常状态徽章</strong>：状态栏不再只笼统显示「异常」，而是实时识别并醒目标注具体负面状态：
+        <li><strong>15 类彩色分类菜单 &amp; BUC 徽章</strong>：打开背包（<kbd>i</kbd>）、拾取（<kbd>,</kbd>）、丢弃（<kbd>d</kbd>）等菜单时，武器（橙红）、防具（天蓝）、药水（青色）、卷轴（琥珀）、魔杖（紫色）、戒指（金黄）、食物（翠绿）、工具（青绿）等 15 个分类均配有独立彩色横幅与中文译名，物品自带「祝福/诅咒/装备中」彩色角标，一眼辨识。</li>
+        <li><strong>具体中文异常状态徽章</strong>：状态栏实时识别并醒目标注具体负面状态：
           <code>⚠ 失明</code>、<code>⚠ 混乱</code>、<code>⚠ 眩晕</code>、<code>⚠ 幻觉</code>、<code>⚠ 中毒/生病</code>、<code>⚠ 石化!</code>、<code>⚠ 史莱姆!</code>、<code>⚠ 被困/束缚</code>、<code>⚠ 浮空</code>，解除或脱困移动后自动清除。
         </li>
         <li><strong>中文输入法（IME）防误吞警告</strong>：开着中文输入法打 NetHack 极易吞键或误触，检测到输入法合成事件时屏幕上方会自动出现黄色提醒条，提醒切回英文键盘。</li>
@@ -784,7 +750,7 @@ mark.hl {
       <h3 id="feat-cursor">3.2 远视 <code>;</code>、自动寻路 <code>_</code> 与 <code>#</code> 命令自动补全（大白话版）</h3>
       <ul>
         <li><strong>远视 <code>;</code>（隔空瞄一眼远处是什么，不消耗回合）</strong>：远处看到奇怪字母（如红色的 <code>c</code>、紫色的 <code>^</code>）不敢靠近？按一下分号 <kbd>;</kbd>，地图上会出现发亮的<strong>青色准星框</strong>；用方向键或直接点地图把准星移过去（底部青色提示条实时显示格内物体），再按 <kbd>.</kbd> / <kbd>Enter</kbd>（或再点一次该格）即可看完整说明，按 <kbd>Esc</kbd> 退出。</li>
-        <li><strong>自动寻路 <code>_</code>（指一下目的地，让角色自己走过去）</strong>：不想一步一步按几十次方向键去远处的楼梯？按一下下划线 <kbd>_</kbd>，用方向键把青色准星移到目的地后按 <kbd>.</kbd> / <kbd>Enter</kbd>（或者直接<strong>在地图上点一下远处地板</strong>），角色就会自动规划路线走过去，中途遇怪自动停！<strong>提示</strong>：若误触 <code>_</code>，在确认/取消前方向键移动的是青色准星而非角色，按 <kbd>Esc</kbd> 或点提示条上的「✕ 取消」即可恢复正常走路。</li>
+        <li><strong>自动寻路 <code>_</code>（指一下目的地，让角色自己走过去）</strong>：不想一步一步按几十次方向键去远处的楼梯？按一下下划线 <kbd>_</kbd>（准星会自动先对齐到角色位置），用方向键把青色准星移到目的地后按 <kbd>.</kbd> / <kbd>Enter</kbd>（或者直接<strong>在地图上点一下已探索的地板/楼梯/走廊</strong>），角色就会自动规划路线走过去，中途遇怪自动停！点击空白未探索区或实心岩壁会自动拦截并给出友好提示，不会误报 <code>no travel path</code>。<strong>提示</strong>：若误触 <code>_</code>，按 <kbd>Esc</kbd> 或点提示条上的「✕ 取消」即可恢复正常走路。</li>
         <li><strong><code>#</code> 扩展命令 Tab 补全（不用死背英文拼写）</strong>：按 <kbd>#</kbd> 唤出底部输入框后，只需打前两个字母（比如打 <code>pr</code>），上方会自动浮出 <code>pray</code> 等候选按钮，按 <kbd>Tab</kbd> 一键补全或直接点击候选即可执行。</li>
       </ul>
 
@@ -796,35 +762,34 @@ mark.hl {
         <li><strong>终端主题 &amp; 字体缩放</strong>：打开局内菜单 <code>☰</code> 可实时切换 3 套配色（<strong>NAO 暗黑</strong> / <strong>Classic 经典</strong> / <strong>Amber 琥珀复古</strong>）及 <code>A- / A+</code>（75%–140%）字号缩放。</li>
       </ul>
 
-      <h3 id="feat-dumplog">3.4 NAO 风格完整战报（Dumplog）与一键分享</h3>
+      <h3 id="feat-dumplog">3.4 NAO 风格完整战报（Dumplog）与 <code>.jsonl</code> 离线录像导出</h3>
       <p>
-        无论是自己打完一局（Game Over 画面），还是在录像放映厅看任何一局公开录像，都可以点击 <strong>「📜 完整战报 (Dumplog)」</strong>：
+        无论是自己打完一局（Game Over 画面），还是在录像放映厅看任何一局本地录像，都可以点击 <strong>「📜 完整战报 (Dumplog)」</strong> 或 <strong>「⬇ 导出 .jsonl」</strong>：
       </p>
       <ul>
-        <li>系统会在后台只读沙盒中汇总终局前那一刻的 <strong>终局地图截图、六维与内在属性（<code>^X</code>）、全套装备与背包（<code>i</code>）、地牢总览（<code>#overview</code>）、已鉴定图鉴（<code>\</code>）与最近 40 条日志</strong>。</li>
-        <li>支持一键 <strong>📋 复制</strong> 到剪贴板或 <strong>⬇ 下载 <code>.dumplog.txt</code></strong>。</li>
-        <li><strong>内置一键直达分享链接</strong>：已上云对局生成的战报，会在<strong>最顶部和最底部</strong>醒目附带 <code>https://airstring.org/#replay/&lt;gameId&gt;</code> 直达链接和引导说明——发到群聊、论坛或 Discord，朋友点一下就能直接看逐帧回放、暂停查装备，或者从你死前那一回合分叉接管帮你翻盘！</li>
+        <li><strong>完整战报（Dumplog）</strong>：在后台只读沙盒中汇总终局前那一刻的 <strong>终局地图截图、六维与内在属性（<code>^X</code>）、全套装备与背包（<code>i</code>）、地牢总览（<code>#overview</code>）、已鉴定图鉴（<code>\</code>）与最近 40 条日志</strong>，支持一键 <strong>📋 复制</strong> 或 <strong>⬇ 下载 <code>.dumplog.txt</code></strong>。</li>
+        <li><strong>录像文件（<code>.jsonl</code>）</strong>：包含完整确定性种子、选项与按键流。把 <code>.jsonl</code> 发给朋友后，朋友直接拖进 <code>https://ouut.github.io/nethack/</code> 即可逐帧回放、暂停透视你的装备与袋内物品，甚至从你死前那一回合分叉接管帮你翻盘！</li>
       </ul>
     </article>
 
     <!-- ==================== 4. 回放、窥视与分叉 ==================== -->
     <article class="section-card" id="replay-fork">
-      <h2>四、录像回放、暂停深度查看与任意回合分叉详解</h2>
+      <h2>四、录像回放、暂停深度透视与任意回合分叉详解</h2>
 
-      <h3 id="replay-theater">4.1 录像放映厅（<code>#replay/&lt;gameId&gt;</code>）</h3>
-      <p>在大厅点击任意一张录像卡片（或在「对局」页点击进行中/已结束对局的「▶ 回放」），即进入录像放映厅：</p>
+      <h3 id="replay-theater">4.1 离线录像放映厅</h3>
+      <p>在「我的对局」点击任意一张本地录像卡片（或点击进行中对局的「▶ 回放」，或拖入一个 <code>.jsonl</code> 文件），即进入录像放映厅：</p>
       <ul>
-        <li><strong>完整播放控制</strong>：支持播放/暂停（<kbd>Space</kbd>）、单帧步进（<kbd>←</kbd>/<kbd>→</kbd>）、快退/快进 5 帧（<kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd>）、多档倍速、直接拖动进度条跳到任意回合。</li>
+        <li><strong>完整播放控制</strong>：支持播放/暂停（<kbd>Space</kbd>）、单帧步进（<kbd>←</kbd>/<kbd>→</kbd>）、快退/快进 5 帧（<kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd>）、0.5x–8x 多档倍速、直接拖动进度条 0 延迟跳到任意回合。</li>
         <li><strong>右侧「角色实况」面板</strong>：随播放进度实时更新当前帧的 6 维属性（Str/Dx/Co/In/Wi/Ch）、HP/Pw/AC/Exp/金/层数/阵营/状态，顶部消息栏点击可展开全历史消息流。</li>
-        <li><strong>回合锚点留言</strong>：登录用户可在公开已验真录像下方发表评论，勾选「附带当前回合」后会生成类似 <code>@T1842</code> 的蓝色锚点标签，任何人点击该标签，播放器会自动精准跳转到第 1842 回合！</li>
+        <li><strong>一键导出 / 同种子重开</strong>：顶部随时可点 <code>⬇ 导出 .jsonl</code> 保存录像文件，或点 <code>同种子开局</code> 用完全相同的地牢种子从第 1 回合重新挑战。</li>
       </ul>
 
-      <h3 id="replay-inspector">4.2 暂停深度查看器（🔍 查看角色详情 · 零分叉）</h3>
+      <h3 id="replay-inspector">4.2 暂停深度透视器（🔍 透视角色 · 零分叉）</h3>
       <p>
-        光看地图还不够，想知道某大佬第 3,500 回合身上到底穿了什么甲、有什么抗性、无底袋里藏了什么神器？不需要分叉！
+        光看地图还不够，想知道第 3,500 回合身上到底穿了什么甲、有什么抗性、无底袋里藏了什么神器？不需要分叉！
       </p>
       <ol class="steps">
-        <li>把录像暂停在你关心的那一帧，点击 <strong>「🔍 查看角色详情」</strong>。</li>
+        <li>把录像暂停在你关心的那一帧，点击 <strong>「🔍 透视第 N 回合」</strong>。</li>
         <li>系统会启动一个<strong>一次性只读 WASM 沙盒</strong>重放到当前帧，自动向引擎查询 4 大面板：
           <ul>
             <li><strong>🎒 背包与装备（<code>i</code>）</strong>：列出身上所有装备、强化值、BUC 状态与重量；如果背包里有箱子或袋子（如 <code>bag of holding</code> / <code>sack</code> / <code>oilskin sack</code>），还会出现 <strong>「🎒 查看袋内」</strong> 按钮，点一下实时打开袋子把里面的每一件物品都列出来！</li>
@@ -836,17 +801,17 @@ mark.hl {
         <li>整个查看过程完全只读，<strong>不会产生任何新分叉记录</strong>，关掉弹窗就能继续看录像。</li>
       </ol>
 
-      <h3 id="fork-mechanism">4.3 任意回合「⚡ 分叉（Fork）」与分叉家族树</h3>
-      <p>「分叉」是 airstring 最具特色的玩法——你可以把任何人的对局（或自己的对局）在任意时间点切出一条属于你的平行宇宙：</p>
+      <h3 id="fork-mechanism">4.3 任意回合「⚡ 分叉（Fork）」与本地分叉树</h3>
+      <p>「分叉」能让你把任何一局（自己打的或导入的 <code>.jsonl</code>）在任意时间点切出一条平行宇宙：</p>
       <ul>
         <li><strong>三种触发入口</strong>：
           <ol>
-            <li><strong>录像放映厅</strong>：拖到任意回合暂停，点 <strong>「⚡ 从此分叉」</strong>，直接从那一帧接管操作；</li>
+            <li><strong>录像放映厅</strong>：拖到任意回合暂停，点 <strong>「⚡ 从当前回合分叉由我来打」</strong>，直接从那一帧接管操作；</li>
             <li><strong>局内菜单 <code>☰</code></strong>：游玩途中随时点「从当前回合分叉新局」，留一个平行备份尝试高风险操作；</li>
             <li><strong>阵亡结算页</strong>：死掉后点 <strong>「从死前（第 N-1 回合）分叉再试」</strong>，立刻回到死前一回合复盘求生！</li>
           </ol>
         </li>
-        <li><strong>公平性与可验真保证</strong>：分叉局不是「作弊读档」——它把原局前 N 回合的原始按键流作为前缀，拼接你接管后的按键流，形成一条<strong>从开局第 1 步起完整自包含的新按键流</strong>。局终照常走完整验真，且卡片与详情页都会清晰标注 <code>⚡ 分叉</code>、父局来源与分叉回合，并在原局右侧的 <strong>「分叉家族树」</strong> 中互相串联。</li>
+        <li><strong>完整确定性按键流与本地分叉树</strong>：分叉局把原局前 N 回合的原始按键流作为前缀，拼接你接管后的按键流，形成一条<strong>从开局第 1 步起完整自包含的新按键流</strong>。卡片与详情页都会清晰标注 <code>⚡ 分叉</code>、父局来源与分叉回合，并在原局右侧的 <strong>「本地分叉树」</strong> 中互相串联。</li>
       </ul>
     </article>
 
@@ -1187,10 +1152,10 @@ mark.hl {
           人物满 14 级后进入职业专属任务拿职业神器；约 Dlvl 25–29 攻克城堡获得必掉的 <strong>许愿魔杖（Wand of Wishing）</strong>，配齐魔抗、反射、全抗性与低 AC 后深入冥界夺取 Yendor 护身符，踏上飞升之路！</li>
       </ol>
 
-      <h3 id="nh-grow">6.9 如何用 airstring 比传统玩家快 3 倍成长？</h3>
+      <h3 id="nh-grow">6.9 如何用本版比传统玩家快 3 倍成长？</h3>
       <ul>
-        <li><strong>「看大佬录像 + 暂停查背包」</strong>：去大厅按「最深层数」排序，点开 Dlvl 18–20 的录像，看到对方轻松过关时按 <kbd>Space</kbd> 暂停，点 <strong>「🔍 查看角色详情」</strong> 看他此刻的 AC、武器、袋子里的道具和 <code>#overview</code> 路线规划。</li>
-        <li><strong>「死前分叉复盘」</strong>：自己不小心死在某层？别直接弃局，点 <strong>「从死前分叉再试」</strong>，试着换用 <code>Elbereth</code>、魔杖或上楼逃生，一次就能把保命操作刻进肌肉记忆。</li>
+        <li><strong>「复盘录像 + 暂停透视背包」</strong>：回看自己打过的深层录像（或导入朋友发来的 <code>.jsonl</code>），看到关键回合按 <kbd>Space</kbd> 暂停，点 <strong>「🔍 透视角色」</strong> 看清那一刻的 AC、武器、袋子里的道具和 <code>#overview</code> 路线规划。</li>
+        <li><strong>「死前分叉复盘」</strong>：自己不小心死在某层？别直接弃局，点 <strong>「从死前（第 N-1 回合）分叉再试」</strong>，试着换用 <code>Elbereth</code>、魔杖或上楼逃生，一次就能把保命操作刻进肌肉记忆。</li>
         <li><strong>「同种子二周目」</strong>：记住一个打得很爽的种子，二周目用相同种子再开一局，比较自己前期探索效率和避险决策的进步。</li>
       </ul>
 
@@ -1203,7 +1168,7 @@ mark.hl {
 </div>
 
 <footer class="help-footer">
-  airstring · NetHack 3.6.7 帮助中心 · <a href="./index.html">返回大厅</a> · <a href="./index.html#new">开新局</a>
+  NetHack 3.6.7 纯离线单机版 · 帮助中心 · <a href="./index.html">返回我的对局</a> · <a href="./index.html#new">开新局</a>
 </footer>
 
 <script>

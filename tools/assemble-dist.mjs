@@ -25,7 +25,9 @@ const DIST = path.resolve(root, arg('dist', 'dist'));
 
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
+const SKIP_FILES = new Set(['firebase.js', 'firebase-config.js']);
 for (const name of fs.readdirSync(WEB)) {
+  if (SKIP_FILES.has(name)) continue;
   fs.copyFileSync(path.join(WEB, name), path.join(DIST, name));
 }
 for (const name of ['nethack.js', 'nethack.wasm']) {

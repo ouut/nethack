@@ -6,77 +6,36 @@
 <meta name="theme-color" content="#0b0d10">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="airstring">
+<meta name="apple-mobile-web-app-title" content="NetHack">
 <link rel="manifest" href="./manifest.json">
-<title>airstring · NetHack</title>
-<link rel="stylesheet" href="./airstring.css?v=p2fix16">
+<title>NetHack 3.6.7 · 纯离线单机版</title>
+<link rel="stylesheet" href="./airstring.css?v=offline1">
 </head>
 <body>
 <header id="topbar">
   <div class="brand">
     <span class="badge-at">@</span>
-    <span class="logo">airstring</span>
-    <span class="tag">NetHack 3.6.7 · 种子对局 · 可验真</span>
+    <span class="logo">NetHack</span>
+    <span class="tag">3.6.7 · 纯离线单机版</span>
   </div>
   <nav id="top-nav" aria-label="主导航">
-    <button id="nav-lobby" type="button" class="nav-tab active">大厅</button>
-    <button id="nav-mygames" type="button" class="nav-tab">对局 <span id="nav-my-count" class="nav-badge" hidden>0</span></button>
+    <button id="nav-mygames" type="button" class="nav-tab active">我的对局 <span id="nav-my-count" class="nav-badge" hidden>0</span></button>
+    <button id="nav-newgame" type="button" class="nav-tab">+ 开新局</button>
   </nav>
   <div class="topbar-right">
-    <span id="auth-box"></span>
     <a id="nav-help" class="help-menu-btn" href="./help.html" target="_blank" rel="noopener" title="在新页面打开完整帮助文档、快捷键与新手教程">❓ 帮助</a>
   </div>
 </header>
 
-<!-- ============ Hall screen (大厅: Pure Public Verified Replay Gallery) ============ -->
-<main id="setup">
-  <div id="guest-banner" class="guest-banner" hidden>
-    <div class="guest-banner-text">
-      <strong>游客试玩模式：</strong>不保存进度（刷新将丢失当前局）、不计入榜单。登录 Google 即可自动保存、跨设备续打并参与回放留言。
-    </div>
-    <button id="btn-guest-signin" type="button" class="mini-btn primary-mini">Google 登录</button>
-  </div>
-
-  <section class="lobby-card gallery-card">
-    <div class="gallery-toolbar">
-      <div class="gallery-toolbar-left">
-        <h2>公开已验真录像</h2>
-        <div id="lobby-filters" class="lobby-filters" role="tablist">
-          <button type="button" class="filter-pill active" data-filter="all">全部</button>
-          <button type="button" class="filter-pill" data-filter="ascended">🏆 飞升</button>
-          <button type="button" class="filter-pill" data-filter="died">💀 阵亡</button>
-          <button type="button" class="filter-pill" data-filter="fork">⚡ 分叉</button>
-          <button type="button" class="filter-pill" data-filter="deep">🕳 深层</button>
-        </div>
-        <select id="lobby-role-filter" class="toolbar-select" aria-label="按职业筛选">
-          <option value="all">全部职业</option>
-        </select>
-        <select id="lobby-sort" class="toolbar-select" aria-label="排序方式">
-          <option value="newest">最新</option>
-          <option value="dlvl">最深层数</option>
-          <option value="turns">最长回合</option>
-        </select>
-      </div>
-      <div class="gallery-toolbar-right">
-        <input id="lobby-search" type="search" placeholder="搜种子 / 职业 / 玩家 / 死因…" autocomplete="off">
-        <button id="btn-open-newgame" type="button" class="mini-btn primary-mini">+ 开新局</button>
-      </div>
-    </div>
-    <div id="verified-list" class="verified-gallery">
-      <div class="hint">加载中…</div>
-    </div>
-  </section>
-</main>
-
 <!-- ============ Standalone New Game page (开新局 / 进入地牢) ============ -->
 <main id="newgame" hidden>
   <div class="newgame-top">
-    <button id="btn-newgame-back" type="button" class="mini-btn">← 返回大厅</button>
+    <button id="btn-newgame-back" type="button" class="mini-btn">← 返回我的对局</button>
   </div>
   <section id="enter-dungeon" class="setup-card">
     <div class="setup-head">
       <h1>进入地牢</h1>
-      <span class="pill-ok">纯字符终端 · 逐帧可验真</span>
+      <span class="pill-ok">纯字符终端 · 纯离线确定性引擎</span>
     </div>
 
     <form id="setup-form" autocomplete="off">
@@ -124,7 +83,7 @@
       </div>
 
       <details class="sec-collapse" id="vet-options-box" open>
-        <summary>老玩家选项（NETHACKOPTIONS · 自动记忆 · 100% 可验真）</summary>
+        <summary>老玩家选项（NETHACKOPTIONS · 自动记忆 · 100% 确定性复现）</summary>
         <div class="collapse-body vet-opts-grid">
           <label class="vet-opt">
             <input id="opt-autopickup" type="checkbox" checked>
@@ -159,9 +118,9 @@
       </details>
 
       <details class="sec-collapse">
-        <summary>公平验真与自动保存说明</summary>
+        <summary>纯离线单机与本地自动保存说明</summary>
         <div class="collapse-body">
-          <p class="notice">为保证成绩可验真，本站对局的游戏内日期固定（与 fleck 护照一致），月相恒定，不投放 bones 文件，wizard / explore 模式不开放。所有进度均由平台按按键流自动托管保存，不支持手工上传或下载存档。</p>
+          <p class="notice">本页面为 100% 纯离线单机版 NetHack 3.6.7（零后端服务、无需登录）。游戏内日期固定，不投放 bones 文件，wizard / explore 模式不开放，确保同一套种子与按键流在任何浏览器中都可 100% 确定性复现。所有进度均按回合自动保存在当前浏览器 IndexedDB 中，并支持随时导出/导入 <code>.jsonl</code> 录像文件离线分享、回放与分叉。</p>
         </div>
       </details>
 
@@ -217,7 +176,7 @@
         <div class="buffer-sub">为避免多标签页同时写入冲突，本页已暂停操作与保存。</div>
         <div class="tab-lock-actions">
           <button id="btn-tab-reclaim" type="button" class="primary">在此页重新接管</button>
-          <button id="btn-tab-back" type="button">返回大厅</button>
+          <button id="btn-tab-back" type="button">返回我的对局</button>
         </div>
       </div>
     </div>
@@ -315,7 +274,7 @@
         <button id="btn-commands" type="button">全部命令面板</button>
         <button id="btn-drawer-log" type="button">查看消息历史</button>
         <button id="btn-fork-now" type="button">从当前回合分叉新局</button>
-        <button id="btn-newgame" type="button" class="danger-btn">返回大厅</button>
+        <button id="btn-newgame" type="button" class="danger-btn">保存并返回我的对局</button>
       </div>
       <div class="drawer-foot">
         <strong>老玩家快捷键：</strong><code>Alt+a..z</code> 原生 Meta 键（<code>Alt+p</code> 祈祷 / <code>Alt+e</code> 升技能 / <code>Alt+o</code> 献祭）；防浏览器抢键替代：<code>Shift+Alt+T</code> 传送、<code>Shift+Alt+P</code> 历史、<code>Shift+Alt+R</code> 重绘、<code>Shift+Alt+D</code> 踹门；小键盘与 <code>Home/End/PgUp/PgDn</code> 支持斜走；<code>#</code> 提示符支持 <code>Tab</code> 补全。
@@ -324,18 +283,18 @@
   </div>
 </main>
 
-<!-- ============ replay theater (YouTube-style ASCII player + 1-click Fork + Turn Comments) ============ -->
+<!-- ============ replay theater (Offline ASCII player + 0-fork Inspector + 1-click Fork) ============ -->
 <main id="replay" hidden>
   <div class="replay-top">
     <div class="replay-top-left">
-      <button id="btn-rep-back" type="button" class="mini-btn">← 返回大厅</button>
+      <button id="btn-rep-back" type="button" class="mini-btn">← 返回我的对局</button>
       <div id="rep-title" class="replay-title">录像回放</div>
-      <span id="rep-badge" class="vgame-badge">✓ 已验真</span>
+      <span id="rep-badge" class="vgame-badge">本地录像</span>
     </div>
     <div class="replay-top-right">
       <button id="btn-rep-dumplog" type="button" class="mini-btn">📜 Dumplog</button>
       <button id="btn-rep-sameseed" type="button" class="mini-btn">同种子开局</button>
-      <button id="btn-rep-share" type="button" class="mini-btn">🔗 复制链接</button>
+      <button id="btn-rep-export" type="button" class="mini-btn">⬇ 导出 .jsonl</button>
     </div>
   </div>
 
@@ -357,7 +316,7 @@
             <div class="buffer-card">
               <div id="rep-buffer-title" class="buffer-title">正在缓冲回放帧…</div>
               <div class="buffer-track"><div id="rep-buffer-fill"></div></div>
-              <div id="rep-buffer-detail" class="buffer-detail">下载公开录像中…</div>
+              <div id="rep-buffer-detail" class="buffer-detail">读取本地录像中…</div>
               <div class="buffer-sub">本地 WASM 帧缓存就绪后支持 0 延迟前进/后退拖拽</div>
             </div>
           </div>
@@ -396,27 +355,6 @@
           </div>
         </div>
       </section>
-
-      <!-- Turn-anchored replay comments (YouTube-style below stage) -->
-      <section id="rep-comments-card" class="rep-card rep-comments-card">
-        <div class="lobby-head">
-          <h3>回放留言 <span id="rep-comments-count" class="hint"></span></h3>
-        </div>
-        <form id="rep-comment-form" class="rep-comment-form" hidden>
-          <textarea id="rep-comment-input" rows="2" maxlength="500" placeholder="分享路线点评或精彩瞬间（最多 500 字）…"></textarea>
-          <div class="rep-comment-bar">
-            <label class="rep-turn-check">
-              <input id="rep-comment-turn-chk" type="checkbox" checked>
-              <span id="rep-comment-turn-label">📍 关联当前第 0 回合</span>
-            </label>
-            <button id="btn-rep-comment-send" type="submit" class="mini-btn primary-mini">发表留言</button>
-          </div>
-        </form>
-        <div id="rep-comment-guest" class="hint" hidden>登录 Google 后即可发表带回合锚点的回放留言。</div>
-        <div id="rep-comments-list" class="rep-comments-list">
-          <div class="hint">加载留言中…</div>
-        </div>
-      </section>
     </div>
 
     <aside class="replay-side">
@@ -427,11 +365,11 @@
         <button id="btn-rep-inspect-side" type="button" class="mini-btn primary-mini rep-inspect-fullbtn" disabled>🔍 透视完整背包 / 抗性 / 图鉴 / 袋子（免分叉）</button>
       </div>
       <div class="rep-card">
-        <h3>验真护照</h3>
+        <h3>对局护照</h3>
         <div id="rep-passport" class="rep-passport"></div>
       </div>
       <div class="rep-card">
-        <h3>分叉家族树</h3>
+        <h3>本地分叉树</h3>
         <div id="rep-forks-list" class="rep-forks-list">
           <div class="hint">查询中…</div>
         </div>
@@ -470,23 +408,21 @@
   </div>
 </main>
 
-<!-- ============ My Games page (对局: In-progress with ASCII thumbs + Finished with soft-delete) ============ -->
-<main id="mygames" hidden>
+<!-- ============ Default Home: Offline My Games & Local Replay Library ============ -->
+<main id="mygames">
   <div class="mygames-head">
-    <h1>对局</h1>
+    <div>
+      <h1>我的对局</h1>
+      <div class="hint">纯离线单机版 · 零后端服务 · 每回合自动保存在当前浏览器（支持直接拖入 <code>.jsonl</code> 录像文件）</div>
+    </div>
     <div class="active-head-actions">
+      <button id="btn-import-jsonl" type="button" class="mini-btn" title="导入本地 .jsonl 录像文件进行离线回放、角色透视或任意回合分叉">📥 导入 .jsonl 录像</button>
+      <input id="inp-import-jsonl" type="file" accept=".jsonl,.txt" hidden>
       <button id="btn-mygames-new" type="button" class="mini-btn primary-mini">+ 开新局</button>
     </div>
   </div>
 
-  <div id="mygames-guest" class="guest-banner" hidden>
-    <div class="guest-banner-text">
-      <strong>请先登录 Google：</strong>登录后可查看你全部进行中与已结束的对局、随时继续打、观看回放并从任意回合分叉。
-    </div>
-    <button id="btn-mygames-signin" type="button" class="mini-btn primary-mini">使用 Google 登录</button>
-  </div>
-
-  <div id="mygames-content" hidden>
+  <div id="mygames-content">
     <section class="active-games-card">
       <div class="lobby-head">
         <h2>进行中对局</h2>
@@ -502,9 +438,28 @@
     </section>
 
     <section class="lobby-card gallery-card">
-      <div class="lobby-head">
-        <h2>已结束对局</h2>
-        <span id="my-finished-count" class="hint"></span>
+      <div class="gallery-toolbar">
+        <div class="gallery-toolbar-left">
+          <h2>本地录像库 <span id="my-finished-count" class="hint"></span></h2>
+          <div id="lobby-filters" class="lobby-filters" role="tablist">
+            <button type="button" class="filter-pill active" data-filter="all">全部</button>
+            <button type="button" class="filter-pill" data-filter="ascended">🏆 飞升</button>
+            <button type="button" class="filter-pill" data-filter="died">💀 阵亡</button>
+            <button type="button" class="filter-pill" data-filter="fork">⚡ 分叉</button>
+            <button type="button" class="filter-pill" data-filter="imported">📥 导入</button>
+          </div>
+          <select id="lobby-role-filter" class="toolbar-select" aria-label="按职业筛选">
+            <option value="all">全部职业</option>
+          </select>
+          <select id="lobby-sort" class="toolbar-select" aria-label="排序方式">
+            <option value="newest">最新</option>
+            <option value="dlvl">最深层数</option>
+            <option value="turns">最长回合</option>
+          </select>
+        </div>
+        <div class="gallery-toolbar-right">
+          <input id="lobby-search" type="search" placeholder="搜种子 / 职业 / 战报…" autocomplete="off">
+        </div>
       </div>
       <div id="my-finished-list" class="verified-gallery">
         <div class="hint">加载中…</div>
@@ -533,8 +488,7 @@
   </div>
 </div>
 
-<footer id="foot">airstring · NetHack 3.6.7 · 种子对局 · 全程可验真</footer>
-<script src="./firebase-config.js?v=p2fix16"></script>
-<script type="module" src="./airstring.js?v=p2fix16"></script>
+<footer id="foot">NetHack 3.6.7 · 纯离线单机版 · 本地自动保存 · 零后端服务</footer>
+<script type="module" src="./airstring.js?v=offline1"></script>
 </body>
 </html>
