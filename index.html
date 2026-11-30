@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NetHack">
+<link rel="manifest" href="./manifest.json">
+<title>NetHack 3.6.7 · 纯离线单机版</title>
+<link rel="stylesheet" href="./airstring.css?v=offline1">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">
+    <span class="badge-at">@</span>
+    <span class="logo">NetHack</span>
+    <span class="tag">3.6.7 · 纯离线单机版</span>
+  </div>
+  <nav id="top-nav" aria-label="主导航">
+    <button id="nav-mygames" type="button" class="nav-tab active">我的对局 <span id="nav-my-count" class="nav-badge" hidden>0</span></button>
+    <button id="nav-newgame" type="button" class="nav-tab">+ 开新局</button>
+  </nav>
+  <div class="topbar-right">
+    <a id="nav-help" class="help-menu-btn" href="./help.html" target="_blank" rel="noopener" title="在新页面打开完整帮助文档、快捷键与新手教程">❓ 帮助</a>
+  </div>
+</header>
+
+<!-- ============ Standalone New Game page (开新局 / 进入地牢) ============ -->
+<main id="newgame" hidden>
+  <div class="newgame-top">
+    <button id="btn-newgame-back" type="button" class="mini-btn">← 返回我的对局</button>
+  </div>
+  <section id="enter-dungeon" class="setup-card">
+    <div class="setup-head">
+      <h1>进入地牢</h1>
+      <span class="pill-ok">纯字符终端 · 纯离线确定性引擎</span>
+    </div>
+
+    <form id="setup-form" autocomplete="off">
+      <div class="sec">
+        <div class="sec-title">选择职业</div>
+        <div id="role-cards" class="role-cards" aria-label="快捷职业选择"></div>
+        <div class="char-row">
+          <label>名字
+            <input id="opt-name" type="text" value="fleck" maxlength="24"
+                   pattern="[A-Za-z0-9_\-]+">
+          </label>
+          <label class="role-select-wrap">职业
+            <select id="opt-role"></select>
+          </label>
+          <label>种族
+            <select id="opt-race"></select>
+          </label>
+          <label>性别
+            <select id="opt-gender">
+              <option value="female">女</option>
+              <option value="male">男</option>
+            </select>
+          </label>
+          <label>阵营
+            <select id="opt-align"></select>
+          </label>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title">种子模式</div>
+        <div class="seed-modes">
+          <label class="radio">
+            <input type="radio" name="seedmode" value="given" checked>
+            <span>指定种子</span>
+            <input id="seed-input" type="text" inputmode="numeric"
+                   placeholder="0 – 2^64-1" value="42">
+          </label>
+          <label class="radio">
+            <input type="radio" name="seedmode" value="random">
+            <span>随机种子（开局隐藏，局终揭晓）</span>
+          </label>
+          <div id="seed-locked" class="seedline" hidden></div>
+        </div>
+      </div>
+
+      <details class="sec-collapse" id="vet-options-box" open>
+        <summary>老玩家选项（NETHACKOPTIONS · 自动记忆 · 100% 确定性复现）</summary>
+        <div class="collapse-body vet-opts-grid">
+          <label class="vet-opt">
+            <input id="opt-autopickup" type="checkbox" checked>
+            <span>自动拾取 (autopickup)</span>
+            <input id="opt-pickup-types" type="text" class="vet-pickup-inp" value="$?!&quot;=/" maxlength="24" title="pickup_types：仅自动拾取指定类别符号">
+          </label>
+          <label class="vet-opt">
+            <input id="opt-lit-corridor" type="checkbox" checked>
+            <span>亮走廊 (lit_corridor)</span>
+          </label>
+          <label class="vet-opt">
+            <input id="opt-hilite-pet" type="checkbox" checked>
+            <span>高亮宠物防误砍 (hilite_pet)</span>
+          </label>
+          <label class="vet-opt">
+            <input id="opt-hilite-pile" type="checkbox" checked>
+            <span>高亮多物品堆 (hilite_pile)</span>
+          </label>
+          <label class="vet-opt">
+            <input id="opt-paranoid" type="checkbox" checked>
+            <span>高危二次确认 (pray/quit/die/attack)</span>
+          </label>
+          <label class="vet-opt">
+            <input id="opt-numpad" type="checkbox">
+            <span>小键盘移动 (number_pad:1，关=vi 键)</span>
+          </label>
+          <label class="vet-opt">
+            <input id="opt-showexp" type="checkbox" checked>
+            <span>显示经验与回合 (showexp,time)</span>
+          </label>
+        </div>
+      </details>
+
+      <details class="sec-collapse">
+        <summary>纯离线单机与本地自动保存说明</summary>
+        <div class="collapse-body">
+          <p class="notice">本页面为 100% 纯离线单机版 NetHack 3.6.7（零后端服务、无需登录）。游戏内日期固定，不投放 bones 文件，wizard / explore 模式不开放，确保同一套种子与按键流在任何浏览器中都可 100% 确定性复现。所有进度均按回合自动保存在当前浏览器 IndexedDB 中，并支持随时导出/导入 <code>.jsonl</code> 录像文件离线分享、回放与分叉。</p>
+        </div>
+      </details>
+
+      <div class="setup-actions">
+        <button id="start-btn" type="submit">开始冒险 →</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+<!-- ============ game screen (100dvh pure-black Curses terminal) ============ -->
+<main id="game" hidden>
+  <div id="game-top">
+    <button id="btn-game-back" type="button" class="game-back-btn" title="保存并返回">← 返回</button>
+    <div id="msg-wrap" role="button" tabindex="0" title="点击展开消息历史">
+      <div id="msg-prev" aria-hidden="true"></div>
+      <div id="msg" aria-live="polite"></div>
+    </div>
+    <div id="game-top-btns">
+      <button id="btn-notes" type="button" class="icon-btn" title="随局笔记与祈祷冷却计时器">📝</button>
+      <button id="btn-toggle-touch" type="button" class="icon-btn desktop-only" title="显示/隐藏触控操作栏">⌨</button>
+      <button id="btn-fullscreen" type="button" class="icon-btn" title="全屏专注模式">⛶</button>
+      <button id="btn-drawer" type="button" class="icon-btn" title="局内菜单">☰</button>
+      <a id="btn-game-help" class="icon-btn help-icon-link" href="./help.html#shortcuts" target="_blank" rel="noopener" title="在新页面打开快捷键与帮助文档">?</a>
+    </div>
+  </div>
+
+  <div id="stage">
+    <div id="grid" role="img" aria-label="地图"></div>
+
+    <div id="ime-warn" class="stage-banner warn" hidden>⚠ 检测到中文输入法（IME），请切换至英文键盘以免误吞按键</div>
+    <div id="cursor-hint" class="stage-banner info" hidden></div>
+    <div id="danger-shield" class="stage-banner danger" hidden>
+      <span id="danger-shield-text">🛑 高危警报</span>
+      <button id="btn-danger-dismiss" type="button" class="mini-btn">解除 (Space)</button>
+    </div>
+
+    <button id="btn-zoom" type="button" hidden title="切换跟随视角与全图缩览">🗺 全图</button>
+    <div id="game-toast" hidden></div>
+
+    <div id="buffer-overlay" hidden>
+      <div class="buffer-card">
+        <div id="buffer-title" class="buffer-title">正在缓冲对局…</div>
+        <div class="buffer-track"><div id="buffer-bar-fill"></div></div>
+        <div id="buffer-detail" class="buffer-detail">准备引擎…</div>
+        <div id="buffer-sub" class="buffer-sub">正在逐帧重放历史按键，请稍候</div>
+      </div>
+    </div>
+
+    <div id="tab-lock-overlay" hidden>
+      <div class="buffer-card">
+        <div class="buffer-title">你已在另一个标签页继续本局</div>
+        <div class="buffer-sub">为避免多标签页同时写入冲突，本页已暂停操作与保存。</div>
+        <div class="tab-lock-actions">
+          <button id="btn-tab-reclaim" type="button" class="primary">在此页重新接管</button>
+          <button id="btn-tab-back" type="button">返回我的对局</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="overlay" hidden>
+      <div id="overlay-card">
+        <div id="overlay-head">
+          <div id="overlay-title"></div>
+          <button id="overlay-close-x" type="button" class="mini-btn">Esc</button>
+        </div>
+        <div id="overlay-body"></div>
+        <div id="overlay-actions"></div>
+      </div>
+    </div>
+
+    <div id="line-suggest" class="line-suggest" hidden></div>
+    <div id="linebar" hidden>
+      <span id="line-q"></span>
+      <input id="line-input" type="text" autocomplete="off"
+             autocapitalize="none" spellcheck="false" placeholder="支持 Tab 自动补全 # 扩展命令">
+      <button id="line-send" type="button">提交</button>
+      <button id="line-cancel" type="button">取消</button>
+    </div>
+
+    <div id="notes-drawer" class="notes-drawer" hidden>
+      <div class="drawer-head">
+        <span>📝 随局笔记 &amp; 祈祷计时（纯本地辅助）</span>
+        <button id="notes-close" type="button" class="mini-btn">收起</button>
+      </div>
+      <div class="notes-pray-bar">
+        <span id="notes-pray-status">🙏 祈祷状态：本局尚未祈祷（安全）</span>
+        <button id="btn-notes-stamp" type="button" class="mini-btn">+ 记当前层/回合</button>
+      </div>
+      <textarea id="notes-textarea" rows="6" placeholder="记录祭坛层数、商店价格、已试物品等（按当前对局自动保存，Esc 收起）…"></textarea>
+    </div>
+
+    <div id="msglog-drawer" hidden>
+      <div class="drawer-head">
+        <span>消息历史（最近 200 条）</span>
+        <button id="msglog-close" type="button" class="mini-btn">收起</button>
+      </div>
+      <div id="msglog"></div>
+    </div>
+
+    <div id="panel" hidden>
+      <div class="panel-head">
+        <input id="panel-search" type="search" placeholder="搜索全部命令…">
+        <button id="panel-close" type="button">关闭</button>
+      </div>
+      <div id="panel-list"></div>
+    </div>
+
+    <div id="gameover" hidden></div>
+  </div>
+
+  <div id="status-wrap">
+    <div id="status"></div>
+    <div id="hp-bar-track"><div id="hp-bar-fill"></div></div>
+  </div>
+
+  <div id="actionbar"></div>
+
+  <div id="game-drawer" hidden>
+    <div id="game-drawer-backdrop"></div>
+    <div id="game-drawer-panel">
+      <div class="drawer-head">
+        <span class="drawer-title">局内菜单</span>
+        <button id="btn-drawer-close" type="button" class="mini-btn">关闭</button>
+      </div>
+      <div id="drawer-auth-banner" class="drawer-sync-box"></div>
+      <div id="seed-banner" class="seedline"></div>
+      <div class="drawer-prefs">
+        <div class="drawer-pref-row">
+          <span>终端配色</span>
+          <select id="term-theme-select" class="drawer-select">
+            <option value="nao">NAO 高对比亮蓝（默认）</option>
+            <option value="classic">经典标准终端</option>
+            <option value="amber">复古琥珀磷光</option>
+          </select>
+        </div>
+        <div class="drawer-pref-row">
+          <span>地图字号</span>
+          <div class="font-zoom-ctrls">
+            <button id="btn-font-dec" type="button" class="mini-btn">A-</button>
+            <span id="term-font-val">100%</span>
+            <button id="btn-font-inc" type="button" class="mini-btn">A+</button>
+          </div>
+        </div>
+        <label class="drawer-pref-check">
+          <input id="opt-danger-guard" type="checkbox" checked>
+          <span>高危消息强停防手滑护盾</span>
+        </label>
+      </div>
+      <div id="game-tools">
+        <button id="btn-commands" type="button">全部命令面板</button>
+        <button id="btn-drawer-log" type="button">查看消息历史</button>
+        <button id="btn-fork-now" type="button">从当前回合分叉新局</button>
+        <button id="btn-newgame" type="button" class="danger-btn">保存并返回我的对局</button>
+      </div>
+      <div class="drawer-foot">
+        <strong>老玩家快捷键：</strong><code>Alt+a..z</code> 原生 Meta 键（<code>Alt+p</code> 祈祷 / <code>Alt+e</code> 升技能 / <code>Alt+o</code> 献祭）；防浏览器抢键替代：<code>Shift+Alt+T</code> 传送、<code>Shift+Alt+P</code> 历史、<code>Shift+Alt+R</code> 重绘、<code>Shift+Alt+D</code> 踹门；小键盘与 <code>Home/End/PgUp/PgDn</code> 支持斜走；<code>#</code> 提示符支持 <code>Tab</code> 补全。
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ============ replay theater (Offline ASCII player + 0-fork Inspector + 1-click Fork) ============ -->
+<main id="replay" hidden>
+  <div class="replay-top">
+    <div class="replay-top-left">
+      <button id="btn-rep-back" type="button" class="mini-btn">← 返回我的对局</button>
+      <div id="rep-title" class="replay-title">录像回放</div>
+      <span id="rep-badge" class="vgame-badge">本地录像</span>
+    </div>
+    <div class="replay-top-right">
+      <button id="btn-rep-dumplog" type="button" class="mini-btn">📜 Dumplog</button>
+      <button id="btn-rep-sameseed" type="button" class="mini-btn">同种子开局</button>
+      <button id="btn-rep-export" type="button" class="mini-btn">⬇ 导出 .jsonl</button>
+    </div>
+  </div>
+
+  <div class="replay-layout">
+    <div class="replay-left-col">
+      <section class="replay-main">
+        <div id="rep-msg-wrap" class="rep-msg-wrap clickable" role="button" tabindex="0" title="点击展开/收起本局消息历史">
+          <div class="rep-msg-lines">
+            <div id="rep-msg-prev"></div>
+            <div id="rep-msg"></div>
+          </div>
+          <span id="rep-msg-toggle" class="rep-msg-toggle">日志 ▾</span>
+        </div>
+        <div id="rep-msglog" class="rep-msglog" hidden></div>
+
+        <div id="rep-stage">
+          <div id="rep-grid" role="img" aria-label="回放地图"></div>
+          <div id="rep-buffer-overlay" hidden>
+            <div class="buffer-card">
+              <div id="rep-buffer-title" class="buffer-title">正在缓冲回放帧…</div>
+              <div class="buffer-track"><div id="rep-buffer-fill"></div></div>
+              <div id="rep-buffer-detail" class="buffer-detail">读取本地录像中…</div>
+              <div class="buffer-sub">本地 WASM 帧缓存就绪后支持 0 延迟前进/后退拖拽</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="rep-status-wrap">
+          <div id="rep-status"></div>
+          <div id="rep-hp-track"><div id="rep-hp-fill"></div></div>
+        </div>
+
+        <div id="rep-controls">
+          <div class="rep-seek-row">
+            <input id="rep-seek" type="range" min="0" max="0" value="0" step="1">
+            <span id="rep-time">回合 0 / 0</span>
+          </div>
+          <div class="rep-btn-row">
+            <div class="rep-transport">
+              <button id="btn-rep-start" type="button" title="回到开头">⏮</button>
+              <button id="btn-rep-rew" type="button" title="快退 5 回合">⏪ -5</button>
+              <button id="btn-rep-prev" type="button" title="上一帧 (←)">◀</button>
+              <button id="btn-rep-play" type="button" class="primary" title="播放/暂停 (Space)">▶ 播放</button>
+              <button id="btn-rep-next" type="button" title="下一帧 (→)">▶</button>
+              <button id="btn-rep-fwd" type="button" title="快进 5 回合">+5 ⏩</button>
+              <select id="rep-speed" title="回放倍速">
+                <option value="0.5">0.5x</option>
+                <option value="1" selected>1x</option>
+                <option value="2">2x</option>
+                <option value="4">4x</option>
+                <option value="8">8x</option>
+              </select>
+            </div>
+            <div class="rep-cta-group">
+              <button id="btn-rep-inspect" type="button" class="inspect-cta" disabled title="无需分叉，在只读沙盒中查看本回合完整背包、装备、抗性、图鉴、地牢总览与袋内物品">🔍 透视角色</button>
+              <button id="btn-rep-fork" type="button" class="fork-cta">⚡ 从当前回合分叉由我来打</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="replay-side">
+      <div id="rep-hero-card" class="rep-card">
+        <h3>角色实况 <span id="rep-hero-turn" class="hint"></span></h3>
+        <div id="rep-hero-attrs" class="rep-attrs-grid"></div>
+        <div id="rep-hero-meta" class="rep-passport"></div>
+        <button id="btn-rep-inspect-side" type="button" class="mini-btn primary-mini rep-inspect-fullbtn" disabled>🔍 透视完整背包 / 抗性 / 图鉴 / 袋子（免分叉）</button>
+      </div>
+      <div class="rep-card">
+        <h3>对局护照</h3>
+        <div id="rep-passport" class="rep-passport"></div>
+      </div>
+      <div class="rep-card">
+        <h3>本地分叉树</h3>
+        <div id="rep-forks-list" class="rep-forks-list">
+          <div class="hint">查询中…</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Read-only Sandbox Character Inspector Modal (zero-fork full inspection) -->
+  <div id="rep-inspect-modal" class="insp-modal" hidden>
+    <div id="rep-insp-backdrop" class="insp-backdrop"></div>
+    <div class="insp-dialog" role="dialog" aria-modal="true" aria-labelledby="rep-insp-title">
+      <div class="insp-head">
+        <h3 id="rep-insp-title">🔍 角色深度透视（只读免分叉）</h3>
+        <button id="btn-rep-insp-close" type="button" class="mini-btn">关闭 (Esc)</button>
+      </div>
+      <div id="rep-insp-loading" class="insp-loading" hidden>
+        <div class="buffer-track"><div id="rep-insp-bar"></div></div>
+        <div id="rep-insp-status" class="buffer-detail">只读沙盒准备中…</div>
+        <div class="buffer-sub">在内存沙盒中快进至当前回合执行原生只读查询（不会产生分叉对局或存档）</div>
+        <button id="btn-rep-insp-cancel" type="button" class="mini-btn">取消</button>
+      </div>
+      <div id="rep-insp-error" class="insp-error" hidden></div>
+      <div id="rep-insp-body" class="insp-body" hidden>
+        <div id="rep-insp-tabs" class="insp-tabs" role="tablist">
+          <button type="button" class="insp-tab active" data-tab="inv">背包与装备 (i)</button>
+          <button type="button" class="insp-tab" data-tab="attrs">属性与状态 (^X)</button>
+          <button type="button" class="insp-tab" data-tab="disc">已鉴定图鉴 (\)</button>
+          <button type="button" class="insp-tab" data-tab="overview">地牢总览 (#overview)</button>
+        </div>
+        <div id="rep-insp-content" class="insp-content"></div>
+      </div>
+      <div class="insp-foot">
+        <span>只读沙盒视角，不产生任何分叉记录；想亲自接管该回合可点回放控制栏的「⚡ 从当前回合分叉由我来打」。</span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ============ Default Home: Offline My Games & Local Replay Library ============ -->
+<main id="mygames">
+  <div class="mygames-head">
+    <div>
+      <h1>我的对局</h1>
+      <div class="hint">纯离线单机版 · 零后端服务 · 每回合自动保存在当前浏览器（支持直接拖入 <code>.jsonl</code> 录像文件）</div>
+    </div>
+    <div class="active-head-actions">
+      <button id="btn-import-jsonl" type="button" class="mini-btn" title="导入本地 .jsonl 录像文件进行离线回放、角色透视或任意回合分叉">📥 导入 .jsonl 录像</button>
+      <input id="inp-import-jsonl" type="file" accept=".jsonl,.txt" hidden>
+      <button id="btn-mygames-new" type="button" class="mini-btn primary-mini">+ 开新局</button>
+    </div>
+  </div>
+
+  <div id="mygames-content">
+    <section class="active-games-card">
+      <div class="lobby-head">
+        <h2>进行中对局</h2>
+        <span id="my-active-count" class="hint"></span>
+      </div>
+      <div id="my-active-list" class="verified-gallery">
+        <div class="hint">加载中…</div>
+      </div>
+      <details id="my-shelved-wrap" class="sec-collapse shelved-wrap" hidden>
+        <summary id="my-shelved-summary">已搁置对局（超过 30 天未操作）</summary>
+        <div id="my-shelved-list" class="verified-gallery"></div>
+      </details>
+    </section>
+
+    <section class="lobby-card gallery-card">
+      <div class="gallery-toolbar">
+        <div class="gallery-toolbar-left">
+          <h2>本地录像库 <span id="my-finished-count" class="hint"></span></h2>
+          <div id="lobby-filters" class="lobby-filters" role="tablist">
+            <button type="button" class="filter-pill active" data-filter="all">全部</button>
+            <button type="button" class="filter-pill" data-filter="ascended">🏆 飞升</button>
+            <button type="button" class="filter-pill" data-filter="died">💀 阵亡</button>
+            <button type="button" class="filter-pill" data-filter="fork">⚡ 分叉</button>
+            <button type="button" class="filter-pill" data-filter="imported">📥 导入</button>
+          </div>
+          <select id="lobby-role-filter" class="toolbar-select" aria-label="按职业筛选">
+            <option value="all">全部职业</option>
+          </select>
+          <select id="lobby-sort" class="toolbar-select" aria-label="排序方式">
+            <option value="newest">最新</option>
+            <option value="dlvl">最深层数</option>
+            <option value="turns">最长回合</option>
+          </select>
+        </div>
+        <div class="gallery-toolbar-right">
+          <input id="lobby-search" type="search" placeholder="搜种子 / 职业 / 战报…" autocomplete="off">
+        </div>
+      </div>
+      <div id="my-finished-list" class="verified-gallery">
+        <div class="hint">加载中…</div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- ============ Shared NAO-style Dumplog Modal (Game Over & Replay Theater) ============ -->
+<div id="dumplog-modal" class="insp-modal" hidden>
+  <div id="dumplog-backdrop" class="insp-backdrop"></div>
+  <div class="insp-dialog" role="dialog" aria-modal="true" aria-labelledby="dumplog-title">
+    <div class="insp-head">
+      <h3 id="dumplog-title">📜 完整战报（NAO 风格 Dumplog）</h3>
+      <div class="dumplog-actions">
+        <button id="btn-dumplog-copy" type="button" class="mini-btn">📋 复制</button>
+        <button id="btn-dumplog-download" type="button" class="mini-btn primary-mini">⬇ 下载 .txt</button>
+        <button id="btn-dumplog-close" type="button" class="mini-btn">关闭 (Esc)</button>
+      </div>
+    </div>
+    <div id="dumplog-loading" class="insp-loading" hidden>
+      <div class="buffer-detail" id="dumplog-status">正在生成完整 Dumplog…</div>
+      <div class="buffer-sub">在只读沙盒中汇总最终属性、装备、图鉴与地牢总览</div>
+    </div>
+    <pre id="dumplog-pre" class="dumplog-pre"></pre>
+  </div>
+</div>
+
+<footer id="foot">NetHack 3.6.7 · 纯离线单机版 · 本地自动保存 · 零后端服务</footer>
+<script type="module" src="./airstring.js?v=offline1"></script>
+</body>
+</html>
